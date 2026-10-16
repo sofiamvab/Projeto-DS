@@ -1,58 +1,57 @@
 # Estoque CIn
 
-> Sistema de controle de estoque, patrimônio e empréstimos para setores e laboratórios do CIn/UFPE.
+Sistema de controle de estoque, patrimônio e empréstimos para setores e laboratórios do CIn/UFPE.
 
-## Sprint 2
+## Objetivo da Sprint 2
 
-O objetivo desta etapa é entregar uma primeira versão funcional com cadastro e consulta de itens, alerta de estoque baixo, empréstimo, devolução e indicação de atraso. O protótipo HTML é referência visual; seus dados e botões ainda não são funcionais.
+Entregar uma primeira versão funcional para cadastrar e consultar itens, sinalizar estoque baixo, registrar empréstimos, controlar atrasos e registrar devoluções.
 
-## Stack obrigatória
+## Stack definida
 
-- Back-end: NestJS com Node.js 24.
-- Front-end: React.
-- Autenticação: Keycloak federado via LDAP institucional.
-- Deploy: arquitetura de microserviços, orquestrada com Docker Swarm ou Docker Compose.
+- **Back-end:** NestJS com Node.js 24.
+- **Front-end:** React.
+- **Autenticação:** Keycloak federado via LDAP institucional.
+- **Deploy:** serviços em contêineres, executados com Docker Compose ou Docker Swarm.
 
-Os templates de serviço NestJS e aplicação React do CInCoders são o ponto de partida. Cada serviço deve manter lint, Dockerfile e integração de autenticação padrão. Banco de dados e bibliotecas auxiliares devem ser decididos por serviço conforme os requisitos.
-
-## Estrutura
+## Estrutura do repositório
 
 ```text
-backend/       serviços NestJS (Node 24)
+backend/       serviços da API NestJS
 frontend/      aplicação React
-deploy/        Docker Compose/Swarm e configuração de execução local
-docs/          decisões, modelo de dados e guias do projeto
+deploy/        configuração para executar e coordenar os serviços em contêineres
+docs/          decisões técnicas e modelo de dados
 CONTRIBUTING.md
 ```
 
-## Requisitos locais
+A pasta `deploy/` deve receber arquivos como `compose.yaml`, usados para iniciar os serviços e suas dependências em conjunto. Ela ainda não contém uma configuração de deploy.
 
-- Node.js 24 e npm;
-- Docker Engine com Docker Compose;
-- acesso/configuração do Keycloak e LDAP institucional conforme disponibilizado pelo cliente.
+## Estado atual
 
-## Instalação e execução
+O repositório tem a estrutura e a documentação inicial do projeto. As aplicações do `backend/` e do `frontend/` ainda precisam ser implementadas; por isso, a execução do sistema ainda não está disponível.
 
-Os diretórios `backend/` e `frontend/` serão inicializados a partir dos templates oficiais, mantendo suas instruções, variáveis de ambiente, testes, lint e Dockerfiles. Consulte `docs/decisoes-tecnicas.md` antes de integrar as bases. Após o bootstrap, os comandos específicos e variáveis necessárias devem ser documentados nos READMEs de cada aplicação e aqui.
-
-## Fluxo mínimo acordado
+## Fluxo mínimo previsto
 
 1. Cadastrar item com nome, categoria, quantidade, quantidade mínima e localização.
-2. Listar itens e marcar como baixo quando `quantidade_disponivel <= quantidade_minima`.
-3. Registrar empréstimo com item, responsável, quantidade, data de saída e prazo; reduzir o saldo disponível.
-4. Listar empréstimos como ativo, atrasado ou devolvido. O atraso é calculado pela data atual e pelo prazo enquanto não houver devolução.
-5. Registrar devolução e repor a quantidade disponível.
+2. Listar itens e sinalizar estoque baixo quando `quantidade_disponivel <= quantidade_minima`.
+3. Registrar empréstimo com item, responsável, quantidade, data de saída e prazo, reduzindo o saldo disponível.
+4. Listar empréstimos como ativo, atrasado ou devolvido. O atraso é calculado pelo prazo enquanto o item não for devolvido.
+5. Registrar devolução e repor o saldo do item.
 
 ## Critérios de pronto
 
 - O item cadastrado aparece na listagem.
 - Itens no mínimo ou abaixo ficam sinalizados.
-- O empréstimo reduz o saldo e não permite emprestar mais que o disponível.
-- A devolução repõe o saldo e o empréstimo vencido aparece como atrasado.
-- Outra pessoa consegue instalar e executar seguindo apenas esta documentação.
+- O empréstimo reduz o saldo e não permite retirar mais que o disponível.
+- A devolução repõe o saldo uma única vez.
+- Empréstimos vencidos aparecem como atrasados.
+- Outra pessoa consegue instalar e executar o sistema seguindo esta documentação.
+
+## Instalação e execução
+
+Ainda não há comandos de instalação e execução: as aplicações e a configuração do Docker Compose serão adicionadas nas próximas etapas. Quando estiverem prontas, esta seção será atualizada com os comandos e variáveis necessários.
 
 ## Documentação
 
-- `CONTRIBUTING.md`: fluxo de branches, commits, revisão e qualidade.
-- `docs/modelo-de-dados.md`: entidades e regras de consistência.
-- `docs/decisoes-tecnicas.md`: escolha dos starter kits e pontos a validar com o cliente.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): regras de contribuição.
+- [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md): entidades e regras de consistência.
+- [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md): decisões e pontos pendentes de arquitetura.
