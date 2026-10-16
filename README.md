@@ -2,10 +2,6 @@
 
 Sistema de controle de estoque, patrimônio e empréstimos para setores e laboratórios do CIn/UFPE.
 
-## Objetivo da Sprint 2
-
-Entregar uma primeira versão funcional para cadastrar e consultar itens, sinalizar estoque baixo, registrar empréstimos, controlar atrasos e registrar devoluções.
-
 ## Stack definida
 
 - **Back-end:** NestJS com Node.js 24.
