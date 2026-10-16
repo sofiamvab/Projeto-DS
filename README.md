@@ -44,7 +44,59 @@ O repositório tem a estrutura e a documentação inicial do projeto. As aplica�
 
 ## Instalação e execução
 
-Ainda não há comandos de instalação e execução: as aplicações ainda não têm seus manifestos de dependências nem seus pontos de entrada. Essa seção será atualizada quando o `package.json` e o código inicial de cada aplicação forem adicionados.
+Os comandos abaixo criam os esqueletos iniciais das aplicações e instalam suas dependências npm. Eles ainda não implementam o fluxo de estoque e empréstimos.
+
+### Pré-requisitos
+
+- Instale o [Node.js 24 LTS](https://nodejs.org/en/download). O npm é instalado junto com o Node.js.
+- Confira as versões no terminal:
+
+```bash
+node --version
+npm --version
+```
+
+### Clone do repositório
+
+```bash
+git clone https://github.com/sofiamvab/Projeto-DS.git
+cd Projeto-DS
+```
+
+Como o repositório é privado, é necessário ter acesso à conta GitHub para cloná-lo.
+
+### Back-end — NestJS 11
+
+No terminal, a partir da raiz do repositório:
+
+```bash
+cd backend
+npx @nestjs/cli@11 new api --package-manager npm --skip-git
+cd api
+npm run start:dev
+```
+
+O servidor de desenvolvimento fica disponível em `http://localhost:3000`.
+
+### Front-end — React com Vite
+
+Abra outro terminal na raiz do repositório:
+
+```bash
+cd frontend
+npm create vite@latest web -- --template react-ts
+cd web
+npm install
+npm run dev
+```
+
+O Vite mostra no terminal o endereço local da aplicação, normalmente `http://localhost:5173`.
+
+### Autenticação
+
+O Keycloak federado ao LDAP é institucional e não precisa ser instalado junto com as aplicações. A integração local depende do endereço do realm e das configurações de cliente fornecidas pela equipe responsável. Não coloque credenciais ou segredos no repositório.
+
+As dependências geradas ficam nos `package.json` de cada aplicação. Adicione novas bibliotecas ao manifesto correspondente quando forem escolhidas para implementar as funcionalidades do projeto.
 
 ## Documentação
 
