@@ -11,19 +11,15 @@ Entregar uma primeira versão funcional para cadastrar e consultar itens, sinali
 - **Back-end:** NestJS com Node.js 24.
 - **Front-end:** React.
 - **Autenticação:** Keycloak federado via LDAP institucional.
-- **Deploy:** serviços em contêineres, executados com Docker Compose ou Docker Swarm.
 
 ## Estrutura do repositório
 
 ```text
 backend/       serviços da API NestJS
 frontend/      aplicação React
-deploy/        configuração para executar e coordenar os serviços em contêineres
 docs/          decisões técnicas e modelo de dados
 CONTRIBUTING.md
 ```
-
-A pasta `deploy/` deve receber arquivos como `compose.yaml`, usados para iniciar os serviços e suas dependências em conjunto. Ela ainda não contém uma configuração de deploy.
 
 ## Estado atual
 
@@ -48,7 +44,7 @@ O repositório tem a estrutura e a documentação inicial do projeto. As aplica�
 
 ## Instalação e execução
 
-Ainda não há comandos de instalação e execução: as aplicações e a configuração do Docker Compose serão adicionadas nas próximas etapas. Quando estiverem prontas, esta seção será atualizada com os comandos e variáveis necessários.
+Ainda não há comandos de instalação e execução: as aplicações ainda não têm seus manifestos de dependências nem seus pontos de entrada. Essa seção será atualizada quando o `package.json` e o código inicial de cada aplicação forem adicionados.
 
 ## Documentação
 
