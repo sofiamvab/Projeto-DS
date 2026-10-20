@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sistema de Estoque e Empréstimos – Abas</title>
+<style>
+:root{--navy:#0f2a52;--navy2:#1b3d75;--bg:#f3f6fb;--card:#fff;--ink:#14213d;--mute:#6b7a90;--line:#e4e9f1;--soft:#e8f0fc;--red:#d64545;--redbg:#fdeaea;--grn:#1e8e5a;--grnbg:#e5f6ee;--amb:#c27c0e;--ambbg:#fdf3e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--card:#131c30;--ink:#e8eefb;--mute:#93a1ba;--line:#22304b;--soft:#1c2c4d}}
+:root[data-theme="dark"]{--bg:#0b1220;--card:#131c30;--ink:#e8eefb;--mute:#93a1ba;--line:#22304b;--soft:#1c2c4d}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+aside{width:232px;background:var(--navy);color:#cfdcf3;padding:24px 14px;flex-shrink:0;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{color:#fff;font-weight:700;font-size:20px;padding:0 10px 2px}.brand small{display:block;font-weight:400;font-size:11px;color:#9db4dc;margin-bottom:22px}
+aside a{padding:11px 12px;border-radius:9px;font-size:14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+aside a.on{background:var(--navy2);color:#fff}aside i{width:8px;height:8px;border-radius:2px;background:#6f8fc7}
+.who{margin-top:auto;font-size:12px;padding:10px;color:#9db4dc}
+main{flex:1;padding:32px 40px;max-width:1120px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.btn{display:inline-block;background:var(--navy);color:#fff;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:600}
+.btn.g{background:var(--soft);color:var(--navy2)}
+.grid{display:grid;gap:18px}.c4{grid-template-columns:repeat(4,1fr)}.c2{grid-template-columns:1.5fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.card h2{margin:0 0 12px;font-size:16px}.card p{color:var(--mute);font-size:13px;margin:4px 0 12px}
+.big{font-size:30px;font-weight:700;color:var(--navy2);margin:6px 0}
+.bar{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--navy2)}
+.tools{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.in{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:10px 14px;font-size:13px;color:var(--mute);min-width:200px}
+.chip{padding:7px 14px;border-radius:20px;font-size:13px;background:var(--card);border:1px solid var(--line);color:var(--mute)}
+.chip.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:9px 6px;border-bottom:1px solid var(--line)}
+td{padding:13px 6px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+.tag{padding:3px 10px;border-radius:20px;font-size:12px;white-space:nowrap}
+.ok{background:var(--grnbg);color:var(--grn)}.bad{background:var(--redbg);color:var(--red)}.w{background:var(--ambbg);color:var(--amb)}.n{background:var(--soft);color:var(--navy2)}
+.row{display:flex;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);font-size:13px;gap:10px}.row:first-of-type{border-top:0}.row span{color:var(--mute)}
+.doc{border:1px dashed var(--line);border-radius:10px;padding:18px;font-size:12px;line-height:1.7}.doc b{font-size:13px}
+.sig{margin-top:22px;border-top:1px solid var(--mute);width:60%;padding-top:4px;color:var(--mute)}
+.tog{width:36px;height:20px;border-radius:12px;background:var(--navy2);position:relative;flex-shrink:0}.tog:after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;background:#fff;border-radius:50%}
+.col{display:flex;align-items:flex-end;gap:14px;height:120px;margin-top:10px}.col i{flex:1;background:var(--navy2);border-radius:6px 6px 0 0;opacity:.85}
+.kpi span{font-size:13px;color:var(--mute)}.kpi em{font-style:normal;font-size:12px;display:block}.kpi .big{margin:6px 0 4px}
+.tx{color:var(--grn)}.tr{color:var(--red)}.tw{color:var(--amb)}
+.stock{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);gap:12px;font-size:14px}.stock:first-of-type{border-top:0}.stock small{color:var(--mute);display:block;font-size:12px}.stock .bar{width:110px;margin:0}
+.late{display:flex;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);font-size:13px}.late:first-of-type{border-top:0}.late small{color:var(--mute);display:block}
+@media(max-width:900px){aside{display:none}main{padding:20px 16px}.c4,.c3{grid-template-columns:1fr 1fr}.c2{grid-template-columns:1fr}}
+</style></head><body>
+<aside id="nav"></aside>
+<main id="main"></main>
+<script>
+const T=(h,r)=>`<div class="wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(l=>`<tr>${l.map(c=>{const m=/^\[(\w+):(.*)\]$/.exec(c);return `<td>${m?`<span class="tag ${m[1]}">${m[2]}</span>`:c}</td>`}).join('')}</tr>`).join('')}</table></div>`;
+const H=(t,s,b)=>`<header><div><h1>${t}</h1><p>${s}</p></div>${b?`<a class="btn">${b}</a>`:''}</header>`;
+const S=(a,b,c,d,e)=>`<div class="card"><h2>${a}</h2><div class="big">${b} <small style="font-size:14px;font-weight:400;color:var(--mute)">itens</small></div><div class="bar"><i style="width:${c}%"></i></div><p>${d}</p><a class="btn g">${e}</a></div>`;
+const R=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+const K=(a,b,c,d)=>`<div class="card kpi"><span>${a}</span><div class="big">${b}</div><em class="${d}">${c}</em></div>`;
+const SB=(a,b,c,d)=>`<div class="stock"><div><b>${a}</b><small>${b}</small></div><div class="bar"><i style="width:${c}%"></i></div><b>${d}</b></div>`;
+const L=(a,b,c)=>`<div class="late"><div>${a}<small>${b}</small></div><span class="tag bad">${c}</span></div>`;
+const V={
+"Dashboard":()=>{
+  const acoes = papelAtual==='responsavel' ? `<div class="grid c4" style="margin-top:22px"><div class="card"><h2>Novo empréstimo</h2><p>Gera o Termo de Responsabilidade.</p><a class="btn">Realizar empréstimo</a></div><div class="card"><h2>Cadastrar produto</h2><p>Cadastra novos itens patrimoniais.</p><a class="btn">Novo produto</a></div><div class="card"><h2>Ordens de Serviço</h2><p>Acompanhe os chamados abertos.</p><a class="btn">Ver OS</a></div><div class="card"><h2>Ler QR / código</h2><p>Agiliza movimentações.</p><a class="btn">Ativar leitor</a></div></div>` : '';
+  return H("Dashboard","Visão geral do estoque e dos empréstimos")+`<div class="grid c4">${K("Total de itens","1.248","12 novos este mês","tx")}${K("Itens emprestados","48","3 em atraso","tr")}${K("Estoque baixo","7","Requerem reposição","tw")}${K("Movimentações hoje","18","5% acima de ontem","tx")}</div><div class="grid c2" style="margin-top:22px"><div class="card"><h2>Saldo por estoque</h2>${SB("Almoxarifado Central","3 itens abaixo do mínimo",72,432)}${SB("Laboratório de Informática","1 item abaixo do mínimo",55,286)}${SB("Secretaria","Sem itens críticos",40,198)}${SB("Laboratório de Redes","2 itens abaixo do mínimo",65,332)}</div><div class="card"><h2>Empréstimos em atraso</h2>${L("Multímetro Digital","T-67890 · Carlos Eduardo","2 dias")}${L("Notebook Lenovo","T-11223 · Fernanda Costa","4 dias")}${L("Projetor Epson","T-54321 · Laura Mendes","5 dias")}</div></div><div class="card" style="margin-top:22px"><h2>Últimos empréstimos</h2>${T(["Item","Tombamento","Responsável","Retirada","Devolução","Status"],[["Notebook Dell Inspiron","T-12345","Pedro H. Silva","26/09/2026","03/10/2026","[ok:Em uso]"],["Projetor Epson","T-54321","Laura Mendes","24/09/2026","01/10/2026","[ok:Em uso]"],["Multímetro Digital","T-67890","Carlos Eduardo","20/09/2026","26/09/2026","[bad:Em atraso]"],["Bancada de Eletrônica","T-33445","Gabriel Lima","15/09/2026","22/09/2026","[n:Devolvido]"]])}</div><div class="card" style="margin-top:22px"><h2>Alertas de estoque baixo</h2>${T(["Produto","Estoque","Mínimo"],[["Cabo de rede (Cat6)","2","5"],["Papel A4 (resma)","3","10"],["Água mineral (20L)","1","5"]])}</div>`+acoes;
+},
+"Estoques":()=>H("Estoques","Cada setor administra o seu próprio estoque",papelAtual==='almoxarife'?"+ Novo estoque":null)+`<div class="grid c2" style="grid-template-columns:1fr 1fr">${S("Almoxarifado Central",432,72,"Almoxarife: Marcos Oliveira · 6 usuários","Abrir estoque")}${S("Laboratório de Informática",286,55,"Almoxarife: Ana Silva · 4 usuários","Abrir estoque")}${S("Secretaria",198,40,"Almoxarife: Júlia Ramos · 3 usuários","Abrir estoque")}${S("Laboratório de Redes",332,65,"Almoxarife: Rafael Torres · 5 usuários","Abrir estoque")}</div>`,
+"Produtos":()=>H("Produtos","Cadastro de itens, categorias e tombamento",papelAtual==='responsavel'?"+ Novo produto":null)+`<div class="tools"><div class="in">Buscar produto ou tombamento…</div><span class="chip on">Todos</span><span class="chip">Patrimoniais</span><span class="chip">Consumo</span></div><div class="card">${T(["Produto","Categoria","Tombamento","Estoque","Saldo","Situação"],[["Notebook Dell Inspiron","Equip. de TI","T-12345","Lab. Informática","1","[ok:Ativo]"],["Projetor Epson","Equip. de TI","T-54321","Almoxarifado","1","[ok:Ativo]"],["Multímetro Digital","Lab. Eletrônica","T-67890","Lab. Redes","1","[ok:Ativo]"],["Cabo de rede (Cat6)","Consumo","—","Almoxarifado","2","[bad:Baixo]"],["Papel A4 (resma)","Consumo","—","Secretaria","3","[bad:Baixo]"],["Água mineral (20L)","Consumo","—","Secretaria","1","[bad:Baixo]"]])}</div>`,
+"Empréstimos":()=>H("Empréstimos","Acompanhe retiradas, prazos e devoluções",papelAtual==='responsavel'?"+ Novo empréstimo":null)+`<div class="tools"><span class="chip on">Todos (48)</span><span class="chip">Em uso (45)</span><span class="chip">Em atraso (3)</span><span class="chip">Devolvidos</span></div><div class="card">${T(["Item","Tombamento","Responsável","Retirada","Devolução","Termo","Status"],[["Notebook Dell Inspiron","T-12345","Pedro H. Silva","26/09/2026","03/10/2026","[ok:Assinado]","[ok:Em uso]"],["Projetor Epson","T-54321","Laura Mendes","24/09/2026","01/10/2026","[w:Pendente]","[ok:Em uso]"],["Multímetro Digital","T-67890","Carlos Eduardo","20/09/2026","26/09/2026","[ok:Assinado]","[bad:Em atraso]"],["Notebook Lenovo","T-11223","Fernanda Costa","18/09/2026","25/09/2026","[ok:Assinado]","[bad:Em atraso]"],["Bancada de Eletrônica","T-33445","Gabriel Lima","15/09/2026","22/09/2026","[ok:Assinado]","[n:Devolvido]"]])}</div>`,
+"Termos de Responsabilidade":()=>H("Termos de Responsabilidade","Gerados a cada empréstimo de item patrimonial",papelAtual==='responsavel'?"Gerar termo":null)+`<div class="grid c2"><div class="card">${T(["Nº","Item","Responsável","Situação"],[["TR-0148","Notebook Dell Inspiron","Pedro H. Silva","[ok:Assinado]"],["TR-0147","Projetor Epson","Laura Mendes","[w:Aguardando]"],["TR-0146","Multímetro Digital","Carlos Eduardo","[ok:Assinado]"],["TR-0145","Notebook Lenovo","Fernanda Costa","[ok:Assinado]"]])}</div><div class="card"><h2>Pré-visualização</h2><div class="doc"><b>TERMO DE RESPONSABILIDADE Nº TR-0147</b><br>Item: Projetor Epson · Tombamento T-54321<br>Responsável: Laura Mendes<br>Retirada: 24/09/2026 · Devolução: 01/10/2026<br>O responsável declara receber o bem em bom estado e se compromete a devolvê-lo no prazo.<div class="sig">Assinatura eletrônica</div></div>${papelAtual==='responsavel'?'<p style="margin-top:14px"><a class="btn">Enviar para assinatura</a></p>':''}</div></div>`,
+"Movimentações":()=>H("Movimentações","Histórico de entradas, saídas, empréstimos e devoluções",papelAtual==='almoxarife'?"Registrar movimentação":null)+`<div class="tools"><div class="in">Buscar item…</div><span class="chip on">Todas</span><span class="chip">Entradas</span><span class="chip">Saídas</span><span class="chip">Empréstimos</span></div><div class="card">${T(["Data e hora","Tipo","Item","Estoque","Usuário"],[["28/09/2026 14:32","[ok:Entrada]","Papel A4 (resma) ×10","Almoxarifado","Marcos O."],["26/09/2026 10:15","[n:Empréstimo]","Notebook Dell Inspiron","Lab. Informática","Ana Silva"],["24/09/2026 16:40","[ok:Devolução]","Projetor Epson","Lab. Informática","Ana Silva"],["23/09/2026 11:22","[w:Saída]","Cabo de rede (Cat6) ×5","Secretaria","Júlia R."],["22/09/2026 09:17","[ok:Entrada]","Pilha AA ×20","Almoxarifado","Marcos O."]])}</div>`,
+"Ordens de Serviço":()=>{
+  const gerencia = papelAtual==='responsavel'||papelAtual==='gestor';
+  const kpis = gerencia?`<div class="grid c4">${K("OS pendentes","12","5 para atender","tw")}${K("Em atraso","3","Requer atenção","tr")}${K("Tempo médio","4,2 dias","Últimos 30 dias","tx")}${K("Concluídas no mês","18","+6 vs. mês anterior","tx")}</div>`:'';
+  const tabela = gerencia?`<div class="card" style="margin-top:22px"><h2>Ordens de Serviço</h2>${T(["Nº","Tipo","Especialidade","Local","Descrição","Solicitante","Abertura","Status"],[["#2045","Equipamento","Climatização/Ar-condicionado","Bloco E, Sala 104","Ar-condicionado não gela","Carlos Eduardo","25/09/2026 09:40","[n:Para Atender]"],["#2041","Manutenção Diária","Elétrica","Bloco A, Sala 210","Tomadas sem energia","Pedro H. Silva","22/09/2026 14:05","[w:Em Andamento]"],["#2031","Manutenção Diária","Hidráulica","Bloco B, Banheiro Feminino","Vazamento na pia","Fernanda Costa","10/09/2026 08:20","[bad:Vencido/Atrasado]"],["#2027","Manutenção Diária","Vidraçaria","Bloco D, Lab. Redes","Vidro da janela trincado","Gabriel Lima","05/09/2026 11:30","[n:Aguardando Avaliação]"],["#2019","Manutenção Diária","Gesso","Bloco C, Auditório","Placa do forro caindo","Laura Mendes","28/08/2026 16:10","[ok:Concluído]"]])}</div>`:'';
+  const meus = papelAtual==='solicitante'?`<div class="card" style="margin-top:22px"><h2>Meus chamados</h2>${T(["Nº","Tipo","Especialidade","Local","Descrição","Abertura","Status"],[["#2041","Manutenção Diária","Elétrica","Bloco A, Sala 210","Tomadas sem energia","22/09/2026 14:05","[w:Em Andamento]"],["#1998","Equipamento","Climatização/Ar-condicionado","Bloco A, Sala 210","Ar-condicionado com ruído","22/07/2026 09:00","[ok:Concluído]"]])}</div>`:'';
+  return H("Ordens de Serviço","Chamados de manutenção predial e equipamentos",papelAtual==='solicitante'?"Abrir chamado":null)+kpis+tabela+meus;
+},
+"Relatórios":()=>H("Relatórios","Análises para apoiar a gestão dos estoques","Exportar PDF")+`<div class="grid c3"><div class="card"><h2>Empréstimos por mês</h2><div class="col"><i style="height:45%"></i><i style="height:60%"></i><i style="height:52%"></i><i style="height:78%"></i><i style="height:90%"></i></div><p>Últimos 5 meses</p></div><div class="card"><h2>Itens em atraso</h2><div class="big">3</div><p>Média de 3,7 dias de atraso</p><a class="btn g">Ver relatório</a></div><div class="card"><h2>Previsão de reposição</h2><div class="big">7</div><p>Itens abaixo do mínimo em 15 dias</p><a class="btn g">Ver relatório</a></div></div><div class="card" style="margin-top:18px"><h2>Relatórios disponíveis</h2>${R("Histórico completo de um patrimônio","Gerar")}${R("Saldo por estoque","Gerar")}${R("Termos pendentes de assinatura","Gerar")}${R("Movimentações por período","Gerar")}</div>`,
+"Usuários e Permissões":()=>H("Usuários e Permissões","Acesso por estoque e por grupo","+ Novo usuário")+`<div class="card">${T(["Usuário","E-mail","Perfil","Estoques com acesso","Situação"],[["Eduardo Costa Lima","eduardo.lima@cin.ufpe.br","[n:Responsável pela GERINFRA]","Todos","[ok:Ativo]"],["Beatriz Fontes","beatriz.fontes@cin.ufpe.br","[n:Gestor]","Todos (leitura)","[ok:Ativo]"],["Ana Silva","ana.silva@cin.ufpe.br","[n:Almoxarife]","Lab. Informática","[ok:Ativo]"],["Marcos Oliveira","marcos.o@cin.ufpe.br","[n:Almoxarife]","Almoxarifado Central","[ok:Ativo]"],["Júlia Ramos","julia.r@cin.ufpe.br","[n:Almoxarife]","Secretaria","[ok:Ativo]"],["Rafael Torres","rafael.torres@cin.ufpe.br","[n:Almoxarife]","Laboratório de Redes","[ok:Ativo]"],["Pedro H. Silva","pedro.h@cin.ufpe.br","[w:Solicitante Interno]","—","[ok:Ativo]"]])}</div>`,
+"Configurações":()=>H("Configurações","Preferências do estoque e dos empréstimos")+`<div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><h2>Empréstimos</h2><div class="row"><span>Prazo padrão de devolução</span><b>7 dias</b></div><div class="row"><span>Exigir Termo de Responsabilidade</span><div class="tog"></div></div><div class="row"><span>Assinatura eletrônica</span><div class="tog"></div></div></div><div class="card"><h2>Alertas</h2><div class="row"><span>Alerta de estoque baixo</span><div class="tog"></div></div><div class="row"><span>Aviso de atraso por e-mail</span><div class="tog"></div></div><div class="row"><span>Leitor de QR / código de barras</span><div class="tog"></div></div></div></div>`
+};
+
+const PAPEIS={
+"Dashboard":["responsavel","gestor"],
+"Estoques":["gestor","almoxarife"],
+"Produtos":["responsavel","almoxarife"],
+"Empréstimos":["responsavel","gestor"],
+"Termos de Responsabilidade":["responsavel","gestor"],
+"Movimentações":["almoxarife","gestor"],
+"Ordens de Serviço":["responsavel","gestor","solicitante"],
+"Relatórios":["gestor"],
+"Usuários e Permissões":["responsavel"],
+"Configurações":["responsavel"]
+};
+const USUARIOS={
+responsavel:{nome:"Eduardo Costa Lima",label:"Responsável pela GERINFRA"},
+gestor:{nome:"Beatriz Fontes",label:"Gestor"},
+almoxarife:{nome:"Ana Silva",label:"Almoxarife"},
+solicitante:{nome:"Pedro H. Silva",label:"Solicitante Interno"}
+};
+let papelAtual="responsavel";
+let atualTela="Dashboard";
+function podeAcessar(k){return (PAPEIS[k]||[]).indexOf(papelAtual)!==-1}
+function mudarPapel(p){
+  papelAtual=p;
+  const permitidas=Object.keys(V).filter(podeAcessar);
+  go(permitidas.indexOf(atualTela)!==-1?atualTela:permitidas[0]);
+}
+function go(k){
+  atualTela=k;
+  const permitidas=Object.keys(V).filter(podeAcessar);
+  const opcoes=Object.keys(USUARIOS).map(p=>`<option value="${p}" ${p===papelAtual?'selected':''}>${USUARIOS[p].label}</option>`).join('');
+  nav.innerHTML=`<div class="brand">CIn UFPE<small>Sistema de Estoque e Empréstimos</small></div>`+
+    `<select onchange="mudarPapel(this.value)" style="margin:2px 0 16px;padding:8px 10px;border-radius:8px;border:1px solid #2c4a82;background:#132d5c;color:#fff;font-size:13px;width:100%">${opcoes}</select>`+
+    permitidas.map(n=>`<a class="${n===k?'on':''}" onclick="go('${n}')"><i></i>${n}</a>`).join('')+
+    `<div class="who">${USUARIOS[papelAtual].nome} · ${USUARIOS[papelAtual].label}</div>`;
+  main.innerHTML=V[k]();
+  try{location.hash=k}catch(e){}
+}
+{
+  const h=decodeURIComponent(location.hash.slice(1));
+  go((h in V && podeAcessar(h))?h:"Dashboard");
+}
+</script></body></html>

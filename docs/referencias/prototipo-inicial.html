@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GERINFRA – CIn/UFPE</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bordo: #7a1f2b;
+    --bordo-escuro: #5c1620;
+    --sidebar: #1f2229;
+    --fundo: #f3f4f6;
+    --borda: #e2e4e8;
+    --texto: #2b2f36;
+    --suave: #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: var(--fundo); color: var(--texto); display: flex; min-height: 100vh; font-size: 14px; }
+
+  /* Sidebar */
+  aside { width: 230px; background: var(--sidebar); color: #cfd3da; flex-shrink: 0; display: flex; flex-direction: column; }
+  .logo { padding: 22px 20px; border-bottom: 1px solid #2f333c; }
+  .logo strong { display: block; color: #fff; font-size: 18px; letter-spacing: 1px; }
+  .logo span { font-size: 12px; color: #8b919c; }
+  nav a { display: block; padding: 13px 20px; color: #cfd3da; text-decoration: none; border-left: 4px solid transparent; cursor: pointer; }
+  nav a:hover { background: #2a2e36; color: #fff; }
+  nav a.ativo { background: #2a2e36; color: #fff; border-left-color: var(--bordo); }
+  .rodape-side { margin-top: auto; padding: 16px 20px; font-size: 11px; color: #6b717c; }
+
+  /* Conteúdo */
+  main { flex: 1; min-width: 0; }
+  header { background: #fff; border-bottom: 1px solid var(--borda); padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 20px; color: var(--bordo); }
+  header .usuario-area { display: flex; align-items: center; gap: 12px; }
+  header .usuario { color: var(--suave); font-size: 13px; }
+  header #seletorPapel { padding: 6px 10px; border: 1px solid var(--borda); border-radius: 5px; font: inherit; background: #fff; color: var(--texto); }
+  .conteudo { padding: 24px 28px; }
+  section.tela { display: none; }
+  section.tela.visivel { display: block; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 18px 20px; }
+  .card .rotulo { color: var(--suave); font-size: 13px; }
+  .card .valor { font-size: 30px; font-weight: 700; margin-top: 6px; color: var(--bordo); }
+  .card.destaque { border-top: 4px solid var(--bordo); }
+
+  .painel { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 20px; margin-bottom: 24px; overflow-x: auto; }
+  .painel h2 { font-size: 16px; margin-bottom: 14px; }
+  .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .tres-colunas { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 24px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--borda); }
+  th { background: #f8f9fa; font-size: 12px; text-transform: uppercase; color: var(--suave); letter-spacing: .5px; }
+  tr.atrasado td { background: #fdecec; color: #a3202c; }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .verde { background: #e3f5e8; color: #1e7b3a; }
+  .azul { background: #e2ecfb; color: #1f56a8; }
+  .amarelo { background: #fdf3d8; color: #8a6300; }
+  .vermelho { background: #fbe1e3; color: #a3202c; }
+  .cinza { background: #eceef1; color: #4b5260; }
+  .roxo { background: #efe6fa; color: #6331a3; }
+
+  .alertas li { list-style: none; padding: 10px 12px; border-left: 4px solid var(--bordo); background: #faf6f6; margin-bottom: 8px; border-radius: 4px; }
+  .alertas li small { display: block; color: var(--suave); margin-top: 2px; }
+
+  form .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cfd3da; border-radius: 5px; font: inherit; background: #fff; }
+  textarea { resize: vertical; min-height: 70px; }
+  .campo-largo { grid-column: 1 / -1; }
+  button { margin-top: 16px; background: var(--bordo); color: #fff; border: none; padding: 10px 22px; border-radius: 5px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--bordo-escuro); }
+  button.secundario { background: #fff; color: var(--bordo); border: 1px solid var(--bordo); margin-left: 8px; }
+  button.secundario:hover { background: #faf6f6; }
+  input:disabled { background: #f3f4f6; color: var(--suave); }
+  .nota { margin-top: 12px; color: var(--suave); font-size: 13px; }
+
+  .agua { text-align: center; }
+  .agua .valor { font-size: 42px; font-weight: 700; color: #1f56a8; margin: 10px 0 4px; }
+  .agua small { color: var(--suave); }
+
+  #aviso { position: fixed; bottom: 24px; right: 24px; background: #1e7b3a; color: #fff; padding: 12px 20px; border-radius: 6px; display: none; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    aside { width: 100%; }
+    nav { display: flex; overflow-x: auto; }
+    nav a { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+    nav a.ativo { border-bottom-color: var(--bordo); }
+    .rodape-side { display: none; }
+    .duas-colunas, .tres-colunas { grid-template-columns: 1fr; }
+    .painel { overflow-x: auto; }
+    .conteudo { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="logo">
+    <strong>GERINFRA</strong>
+    <span>Gerência de Infraestrutura – CIn/UFPE</span>
+  </div>
+  <nav>
+    <a class="ativo" data-tela="dashboard" data-papeis="responsavel gestor">Dashboard</a>
+    <a data-tela="patrimonio" data-papeis="responsavel">Patrimônio</a>
+    <a data-tela="acautelamentos" data-papeis="responsavel gestor">Acautelamentos</a>
+    <a data-tela="almoxarifado" data-papeis="gestor almoxarife">Almoxarifado</a>
+    <a data-tela="os" data-papeis="responsavel gestor solicitante">Ordens de Serviço</a>
+  </nav>
+  <div class="rodape-side">Protótipo – Sprint 1</div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="titulo">Dashboard</h1>
+    <div class="usuario-area">
+      <select id="seletorPapel" aria-label="Selecionar papel de usuário">
+        <option value="responsavel">Responsável pela GERINFRA</option>
+        <option value="gestor">Gestor</option>
+        <option value="almoxarife">Almoxarife</option>
+        <option value="solicitante">Solicitante Interno</option>
+      </select>
+      <div class="usuario" id="usuarioInfo">Maria Souza · Responsável pela GERINFRA</div>
+    </div>
+  </header>
+
+  <div class="conteudo">
+
+    <!-- DASHBOARD -->
+    <section class="tela visivel" id="dashboard">
+      <div class="cards">
+        <div class="card destaque"><div class="rotulo">Itens críticos no estoque</div><div class="valor">4</div></div>
+        <div class="card destaque"><div class="rotulo">OS pendentes</div><div class="valor">12</div></div>
+        <div class="card destaque"><div class="rotulo">Bens acautelados</div><div class="valor">27</div></div>
+        <div class="card destaque"><div class="rotulo">Devoluções atrasadas</div><div class="valor">3</div></div>
+      </div>
+      <div class="duas-colunas">
+        <div class="painel">
+          <h2>Alertas</h2>
+          <ul class="alertas">
+            <li>Galões de água abaixo do mínimo<small>Almoxarifado · 6 galões restantes (mínimo 10)</small></li>
+            <li>Notebook Dell Latitude com devolução atrasada<small>Acautelamento · João Pedro Lima · venceu em 15/09/2026</small></li>
+            <li>OS #2031 atrasada – vazamento na pia<small>Bloco B, Banheiro Feminino · aberta em 10/09/2026</small></li>
+            <li>Papel A4 abaixo do mínimo<small>Expediente · 8 resmas (mínimo 20)</small></li>
+            <li>Projetor Epson aguardando baixa<small>Patrimônio · Bloco E, Sala 104</small></li>
+          </ul>
+        </div>
+        <div class="painel">
+          <h2>Ordens de Serviço por status</h2>
+          <canvas id="grafico" height="220"></canvas>
+          <p class="nota">Tempo médio de atendimento: <strong>4,2 dias</strong> · Pendentes: <strong>12</strong> · Resolvidas no mês: <strong>18</strong></p>
+        </div>
+      </div>
+      <div class="painel">
+        <h2>Panorama do patrimônio</h2>
+        <table>
+          <thead><tr><th>Em uso no centro</th><th>Acautelados</th><th>Em trânsito</th><th>Aguardando baixa/descarte</th><th>Guarda – Ger. de Sistemas</th></tr></thead>
+          <tbody><tr><td>412</td><td>27</td><td>5</td><td>9</td><td>14</td></tr></tbody>
+        </table>
+        <button type="button" class="salvar" data-msg="Exportado em PDF (protótipo)">Exportar PDF</button>
+        <button type="button" class="salvar secundario" data-msg="Exportado em planilha (protótipo)">Exportar planilha</button>
+      </div>
+    </section>
+
+    <!-- PATRIMÔNIO -->
+    <section class="tela" id="patrimonio">
+      <div class="painel">
+        <h2>Cadastrar bem</h2>
+        <form>
+          <div class="grade">
+            <div><label>Nº de tombamento</label><input placeholder="Ex.: 2024.001234"></div>
+            <div><label>Nº serial</label><input placeholder="Ex.: X49K2201553"></div>
+            <div><label>Marca</label><input placeholder="Ex.: Epson"></div>
+            <div><label>Modelo</label><input placeholder="Ex.: PowerLite X49"></div>
+            <div class="campo-largo"><label>Descrição completa</label><input placeholder="Ex.: Projetor multimídia 3LCD, 3600 lumens, com controle remoto"></div>
+            <div><label>Código da unidade (SIPAC)</label><input placeholder="Ex.: 11.07.21"></div>
+            <div><label>Unidade administrativa</label><input placeholder="Ex.: CIn – GERINFRA"></div>
+            <div><label>Bloco</label>
+              <select><option>Bloco A</option><option>Bloco B</option><option>Bloco C</option><option>Bloco D</option><option>Bloco E</option><option>Almoxarifado</option></select>
+            </div>
+            <div><label>Sala / laboratório</label><input placeholder="Ex.: Sala 104"></div>
+            <div><label>Responsável direto</label><input placeholder="Nome do responsável"></div>
+            <div><label>Situação</label>
+              <select>
+                <option>Em uso</option>
+                <option>Emprestado/Acautelado</option>
+                <option>Doado</option>
+                <option>Em trânsito</option>
+                <option>Aguardando baixa/descarte</option>
+              </select>
+            </div>
+            <div><label>Origem do bem</label>
+              <select><option>Patrimônio da GERINFRA</option><option>Gerência de Sistemas (apenas guarda)</option></select>
+            </div>
+            <div class="campo-largo"><label>Observações técnicas / histórico</label><textarea placeholder="Ex.: Lâmpada trocada em 03/2025; OS #1870"></textarea></div>
+          </div>
+          <button type="button" class="salvar">Salvar</button>
+        </form>
+      </div>
+      <div class="painel">
+        <h2>Bens cadastrados</h2>
+        <table>
+          <thead><tr><th>Tombamento</th><th>Descrição</th><th>Localização</th><th>Responsável</th><th>Situação</th></tr></thead>
+          <tbody>
+            <tr><td>2019.004512</td><td>Projetor Epson PowerLite</td><td>Bloco E, Sala 104</td><td>Carlos Menezes</td><td><span class="badge vermelho">Aguardando baixa/descarte</span></td></tr>
+            <tr><td>2023.012004</td><td>Servidor Dell PowerEdge R740</td><td>Almoxarifado</td><td>Gerência de Sistemas</td><td><span class="badge roxo">Guarda – Ger. de Sistemas</span></td></tr>
+            <tr><td>2022.010877</td><td>Notebook Dell Latitude 5420</td><td>Bloco A, Sala 210</td><td>Ana Beatriz Rocha</td><td><span class="badge amarelo">Emprestado/Acautelado</span></td></tr>
+            <tr><td>2021.007340</td><td>Desktop Lenovo ThinkCentre</td><td>Laboratório G3</td><td>Paulo Henrique Silva</td><td><span class="badge verde">Em uso</span></td></tr>
+            <tr><td>2018.002219</td><td>Ar-condicionado Split 24.000 BTUs</td><td>Anfiteatro</td><td>Maria Souza</td><td><span class="badge verde">Em uso</span></td></tr>
+            <tr><td>2020.005601</td><td>Monitor LG 24"</td><td>Bloco B → Bloco D</td><td>Ricardo Alves</td><td><span class="badge azul">Em trânsito</span></td></tr>
+            <tr><td>2015.000983</td><td>Cadeiras universitárias (lote 20)</td><td>Escola Estadual parceira</td><td>—</td><td><span class="badge cinza">Doado</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ACAUTELAMENTOS -->
+    <section class="tela" id="acautelamentos">
+      <div class="painel" data-somente-papeis="responsavel">
+        <h2>Novo termo de acautelamento</h2>
+        <form>
+          <div class="grade">
+            <div class="campo-largo"><label>Bem</label>
+              <select>
+                <option>2022.010877 – Notebook Dell Latitude 5420</option>
+                <option>2021.009120 – Câmera Canon EOS T7</option>
+                <option>2023.011450 – Kit Arduino (Laboratório de Hardware)</option>
+              </select>
+            </div>
+            <div><label>Tipo de solicitante</label>
+              <select><option>Aluno</option><option>Servidor Público</option><option>Celetista/Terceirizado</option></select>
+            </div>
+            <div><label>Nome do solicitante</label><input placeholder="Nome completo"></div>
+            <div><label>Matrícula / SIAPE / CPF</label><input placeholder="Conforme o tipo de solicitante"></div>
+            <div><label>Início da vigência</label><input type="date"></div>
+            <div><label>Prazo de devolução</label><input type="date"></div>
+          </div>
+          <p class="nota">O modelo de termo é escolhido automaticamente conforme o tipo de solicitante.</p>
+          <button type="button" class="salvar">Gerar termo</button>
+        </form>
+      </div>
+      <div class="painel">
+        <h2>Empréstimos</h2>
+        <table>
+          <thead><tr><th>Bem</th><th>Solicitante</th><th>Tipo</th><th>Retirada</th><th>Devolução</th><th>Situação</th></tr></thead>
+          <tbody>
+            <tr class="atrasado"><td>Notebook Dell Latitude 5420</td><td>João Pedro Lima</td><td>Aluno</td><td>01/08/2026</td><td>15/09/2026</td><td><span class="badge vermelho">Atrasado</span></td></tr>
+            <tr><td>Câmera Canon EOS T7</td><td>Fernanda Costa</td><td>Servidor Público</td><td>20/09/2026</td><td>10/10/2026</td><td><span class="badge verde">No prazo</span></td></tr>
+            <tr class="atrasado"><td>Projetor portátil BenQ</td><td>Lucas Andrade</td><td>Celetista/Terceirizado</td><td>05/09/2026</td><td>20/09/2026</td><td><span class="badge vermelho">Atrasado</span></td></tr>
+            <tr><td>Kit Arduino</td><td>Beatriz Nunes</td><td>Aluno</td><td>22/09/2026</td><td>22/10/2026</td><td><span class="badge verde">No prazo</span></td></tr>
+            <tr class="atrasado"><td>Tablet Samsung Galaxy Tab</td><td>Rafael Torres</td><td>Aluno</td><td>10/08/2026</td><td>10/09/2026</td><td><span class="badge vermelho">Atrasado</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ALMOXARIFADO -->
+    <section class="tela" id="almoxarifado">
+      <div class="painel" data-somente-papeis="almoxarife">
+        <h2>Registrar movimentação</h2>
+        <form>
+          <div class="grade">
+            <div><label>Estoque</label>
+              <select><option>Água mineral</option><option>Copa e cozinha</option><option>Expediente e escritório</option></select>
+            </div>
+            <div><label>Tipo de registro</label>
+              <select><option>Entrada de insumos</option><option>Saída / baixa por consumo</option><option>Contagem periódica (conferência física)</option></select>
+            </div>
+            <div><label>Item</label><input placeholder="Ex.: Galão de água 20 L"></div>
+            <div><label>Quantidade</label><input type="number" min="0" placeholder="0"></div>
+          </div>
+          <button type="button" class="salvar">Registrar</button>
+        </form>
+      </div>
+      <div class="tres-colunas">
+        <div class="painel agua">
+          <h2>Água mineral</h2>
+          <div class="valor">6</div>
+          <div>galões de 20 L em estoque</div>
+          <small>Estoque mínimo: 10</small><br>
+          <small>Entregas programadas: terça e sexta</small><br>
+          <small>Próxima entrega: 02/10/2026 (40 galões)</small><br><br>
+          <span class="badge vermelho">Repor</span>
+        </div>
+        <div class="painel">
+          <h2>Copa e cozinha</h2>
+          <table>
+            <thead><tr><th>Item</th><th>Saldo</th><th>Mínimo</th><th>Média/mês</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Café (pct 500 g)</td><td>4</td><td>10</td><td>14</td><td><span class="badge vermelho">Repor</span></td></tr>
+              <tr><td>Açúcar (kg)</td><td>12</td><td>5</td><td>8</td><td><span class="badge verde">OK</span></td></tr>
+              <tr><td>Adoçante (frasco)</td><td>2</td><td>3</td><td>3</td><td><span class="badge vermelho">Repor</span></td></tr>
+              <tr><td>Copos descartáveis (pct)</td><td>30</td><td>15</td><td>22</td><td><span class="badge verde">OK</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="painel">
+          <h2>Expediente</h2>
+          <table>
+            <thead><tr><th>Item</th><th>Saldo</th><th>Mínimo</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Papel A4 (resma)</td><td>8</td><td>20</td><td><span class="badge vermelho">Repor</span></td></tr>
+              <tr><td>Caneta azul (cx)</td><td>7</td><td>3</td><td><span class="badge verde">OK</span></td></tr>
+              <tr><td>Toner HP 85A</td><td>1</td><td>3</td><td><span class="badge vermelho">Repor</span></td></tr>
+              <tr><td>Grampos (cx)</td><td>15</td><td>5</td><td><span class="badge verde">OK</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORDENS DE SERVIÇO -->
+    <section class="tela" id="os">
+      <div class="painel" data-somente-papeis="solicitante">
+        <h2>Abrir chamado</h2>
+        <form>
+          <div class="grade">
+            <div><label>Tipo</label>
+              <select><option>Equipamento</option><option>Serviço de Manutenção Diária</option></select>
+            </div>
+            <div><label>Especialidade</label>
+              <select><option>Climatização/Ar-condicionado</option><option>Vidraçaria</option><option>Gesso</option><option>Elétrica</option><option>Hidráulica</option><option>Pintura</option></select>
+            </div>
+            <div><label>Bloco</label>
+              <select><option>Bloco A</option><option>Bloco B</option><option>Bloco C</option><option>Bloco D</option><option>Bloco E</option></select>
+            </div>
+            <div><label>Espaço específico</label><input placeholder="Ex.: Banheiro Feminino, Auditório, Sala 104"></div>
+            <div class="campo-largo"><label>Descrição do problema</label><textarea placeholder="Descreva a patologia/problema em detalhes"></textarea></div>
+            <div class="campo-largo"><label>Fotos</label><input type="file" accept="image/*" multiple></div>
+            <div><label>Solicitante</label><input id="campoSolicitante" value="Ana Beatriz Rocha" disabled></div>
+            <div><label>Data/hora de abertura</label><input value="28/09/2026 10:15 (automático)" disabled></div>
+          </div>
+          <button type="button" class="salvar">Enviar chamado</button>
+        </form>
+      </div>
+      <div class="painel" data-somente-papeis="responsavel gestor">
+        <h2>Ordens de Serviço</h2>
+        <table>
+          <thead><tr><th>Nº</th><th>Tipo</th><th>Especialidade</th><th>Local</th><th>Descrição</th><th>Solicitante</th><th>Abertura</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>#2045</td><td>Equipamento</td><td>Climatização/Ar-condicionado</td><td>Bloco E, Sala 104</td><td>Ar-condicionado não gela</td><td>Carlos Menezes</td><td>25/09/2026 09:40</td><td><span class="badge cinza">Para Atender</span></td></tr>
+            <tr><td>#2041</td><td>Manutenção Diária</td><td>Elétrica</td><td>Bloco A, Sala 210</td><td>Tomadas sem energia</td><td>Ana Beatriz Rocha</td><td>22/09/2026 14:05</td><td><span class="badge azul">Em Andamento</span></td></tr>
+            <tr><td>#2031</td><td>Manutenção Diária</td><td>Hidráulica</td><td>Bloco B, Banheiro Feminino</td><td>Vazamento na pia</td><td>Maria Souza</td><td>10/09/2026 08:20</td><td><span class="badge vermelho">Vencido/Atrasado</span></td></tr>
+            <tr><td>#2027</td><td>Manutenção Diária</td><td>Vidraçaria</td><td>Bloco D, Laboratório G3</td><td>Vidro da janela trincado</td><td>Paulo Henrique Silva</td><td>05/09/2026 11:30</td><td><span class="badge roxo">Aguardando Avaliação</span></td></tr>
+            <tr><td>#2019</td><td>Manutenção Diária</td><td>Gesso</td><td>Bloco C, Auditório</td><td>Placa do forro caindo</td><td>Ricardo Alves</td><td>28/08/2026 16:10</td><td><span class="badge verde">Concluído</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="painel" data-somente-papeis="solicitante">
+        <h2>Meus chamados</h2>
+        <table>
+          <thead><tr><th>Nº</th><th>Tipo</th><th>Especialidade</th><th>Local</th><th>Descrição</th><th>Abertura</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>#2041</td><td>Manutenção Diária</td><td>Elétrica</td><td>Bloco A, Sala 210</td><td>Tomadas sem energia</td><td>22/09/2026 14:05</td><td><span class="badge azul">Em Andamento</span></td></tr>
+            <tr><td>#1998</td><td>Equipamento</td><td>Climatização/Ar-condicionado</td><td>Bloco A, Sala 210</td><td>Ar-condicionado com ruído</td><td>10/08/2026 09:00</td><td><span class="badge verde">Concluído</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<div id="aviso">Salvo (protótipo)</div>
+
+<script>
+  // Papéis de usuário e controle de acesso por perfil
+  var USUARIOS = {
+    responsavel: { nome: 'Maria Souza', label: 'Responsável pela GERINFRA' },
+    gestor: { nome: 'Roberto Lima', label: 'Gestor' },
+    almoxarife: { nome: 'Juliana Prado', label: 'Almoxarife' },
+    solicitante: { nome: 'Ana Beatriz Rocha', label: 'Solicitante Interno' }
+  };
+
+  function aplicarPapel(papel) {
+    document.getElementById('usuarioInfo').textContent = USUARIOS[papel].nome + ' · ' + USUARIOS[papel].label;
+
+    var linksVisiveis = [];
+    document.querySelectorAll('nav a').forEach(function (link) {
+      var pode = link.dataset.papeis.split(' ').indexOf(papel) !== -1;
+      link.style.display = pode ? '' : 'none';
+      if (pode) linksVisiveis.push(link);
+    });
+
+    var ativo = document.querySelector('nav a.ativo');
+    if (!ativo || ativo.style.display === 'none') {
+      document.querySelectorAll('nav a').forEach(function (l) { l.classList.remove('ativo'); });
+      if (linksVisiveis[0]) {
+        linksVisiveis[0].classList.add('ativo');
+        document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('visivel'); });
+        document.getElementById(linksVisiveis[0].dataset.tela).classList.add('visivel');
+        document.getElementById('titulo').textContent = linksVisiveis[0].textContent;
+      }
+    }
+
+    document.querySelectorAll('[data-somente-papeis]').forEach(function (el) {
+      var pode = el.dataset.somentePapeis.split(' ').indexOf(papel) !== -1;
+      el.style.display = pode ? '' : 'none';
+    });
+  }
+
+  document.getElementById('seletorPapel').addEventListener('change', function (e) {
+    aplicarPapel(e.target.value);
+  });
+
+  aplicarPapel('responsavel');
+
+  // Troca de telas pelo menu
+  document.querySelectorAll('nav a').forEach(function (link) {
+    link.addEventListener('click', function () {
+      document.querySelectorAll('nav a').forEach(function (l) { l.classList.remove('ativo'); });
+      document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('visivel'); });
+      link.classList.add('ativo');
+      document.getElementById(link.dataset.tela).classList.add('visivel');
+      document.getElementById('titulo').textContent = link.textContent;
+    });
+  });
+
+  // Botões só mostram a mensagem
+  document.querySelectorAll('.salvar').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var aviso = document.getElementById('aviso');
+      aviso.textContent = b.dataset.msg || 'Salvo (protótipo)';
+      aviso.style.display = 'block';
+      setTimeout(function () { aviso.style.display = 'none'; }, 2000);
+    });
+  });
+
+  // Gráfico do dashboard (se o Chart.js carregar)
+  if (window.Chart) {
+    new Chart(document.getElementById('grafico'), {
+      type: 'bar',
+      data: {
+        labels: ['Para Atender', 'Em Andamento', 'Vencido/Atrasado', 'Aguard. Avaliação', 'Concluído'],
+        datasets: [{ data: [5, 4, 3, 2, 18], backgroundColor: '#7a1f2b', borderRadius: 4 }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+  }
+</script>
+</body>
+</html>
