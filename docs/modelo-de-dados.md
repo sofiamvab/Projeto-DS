@@ -1,5 +1,7 @@
 # Modelo de dados inicial
 
+> **Desatualizado.** Este arquivo é a primeira versão, sem multiestoque nem permissões. Até a equipe aprová-lo e atualizá-lo, vale o modelo da seção 4 do [`ESCOPO.md`](ESCOPO.md).
+
 ## Item
 
 `id`, `nome`, `categoria`, `quantidade_total`, `quantidade_minima`, `localizacao`, `situacao`.
