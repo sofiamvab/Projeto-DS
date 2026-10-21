@@ -83,11 +83,165 @@ npx prisma studio                       # abre o banco no navegador
 | --- | --- |
 | `GET /api/health` | healthcheck, sem login |
 | `GET /api/auth/eu` | usuário logado e seus papéis |
+| `GET /api/estoques`, `GET /api/estoques/:id` | lista e consulta estoques permitidos; admin e consulta global veem todos |
+| `POST /api/estoques`, `PATCH /api/estoques/:id`, `DELETE /api/estoques/:id` | cria, altera/desativa e exclui estoques (só admin) |
+| `GET/POST /api/categorias`, `GET/PATCH/DELETE /api/categorias/:id` | cadastro de categorias do catálogo compartilhado |
+| `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | cadastro de produtos de consumo e patrimoniais |
+| `GET /api/estoques/:estoqueId/minimos` | lista os mínimos configurados no estoque permitido |
+| `GET/PUT/DELETE /api/estoques/:estoqueId/minimos/:produtoId` | consulta, define ou remove o mínimo de um produto nesse estoque |
 | `GET /api/usuarios`, `PATCH /api/usuarios/:id` | lista usuários (após o 1º login) e ativa/desativa (só admin) |
 | `GET/POST /api/grupos`, `GET/PATCH/DELETE /api/grupos/:id` | grupos (só admin) |
 | `PUT/DELETE /api/grupos/:id/membros/:usuarioId` | adiciona/remove membro (só admin) |
 | `PUT/DELETE /api/grupos/:id/permissoes/:estoqueId` | define (`GERENCIAR`/`CONSULTAR`) ou remove a permissão do grupo no estoque (só admin) |
 | `/api/docs` | documentação Swagger (botão **Authorize** para colar o token) |
+
+### Estoques (Frente 2)
+
+Para criar um estoque, envie `nome` e, opcionalmente, `descricao` e
+`localizacao` para `POST /api/estoques`. Ele é criado ativo. O `PATCH` aceita
+esses campos e `ativo`; para desativar sem perder o histórico, envie
+`{ "ativo": false }`. `descricao` e `localizacao` aceitam `null` para limpar
+o valor. Nomes vazios e campos desconhecidos são recusados (400); nomes
+duplicados respondem 409.
+
+Somente admin cria, altera e exclui estoques, mesmo que o usuário tenha
+`GERENCIAR`. Nas consultas, `CONSULTAR` e `GERENCIAR` permitem ler os estoques
+vinculados aos grupos do usuário. Admin e o papel global `gestor_consulta`
+podem consultar todos os estoques, conforme o serviço de permissões da Frente 1.
+A lista não duplica estoques com mais de um grupo; sem papel global e sem
+vínculo, retorna `[]`. Consultar um ID inexistente ou sem permissão responde
+404. IDs devem ser inteiros positivos até `2147483647`; IDs inválidos retornam 400.
+
+A exclusão retorna 204; um estoque com bens, movimentações ou empréstimos
+vinculados não pode ser excluído (400). Nesse caso, use a desativação.
+A autorização de leitura usa os filtros do `PermissoesEstoqueService` da
+Frente 1, também utilizados pelo módulo de estoque mínimo.
+
+Os testes em `test/estoques.e2e-spec.ts` exercitam o PostgreSQL real, validação,
+CRUD e isolamento entre grupos. Apenas a validação externa dos tokens é
+substituída por identidades de teste; guards e sincronização de usuários
+continuam reais. Os registros desses testes são identificados por execução
+e removidos ao final.
+
+### Categorias e produtos (Frente 2)
+
+O catálogo é **global e compartilhado**: categorias e produtos não pertencem
+diretamente a um estoque. Admin tem acesso completo; quem tem `GERENCIAR`
+em ao menos um estoque pode criar, editar e excluir esses cadastros globais.
+Quem tem `CONSULTAR` ou `GERENCIAR` em algum estoque pode listar e consultar.
+Somente pertencer a um grupo sem permissões ou ter o papel global
+`gestor_consulta` não basta: o acesso responde 403. A permissão é consultada
+novamente a cada requisição, inclusive após revogação.
+
+Esses endpoints retornam somente o catálogo, sem saldos, mínimos, bens ou
+movimentações de estoques. O controle desses dados continua por estoque.
+Não há alterações no schema nem migrations adicionais nesta entrega.
+
+**Categoria:** `POST /api/categorias` recebe `{ "nome": "Expediente" }`.
+O `PATCH /api/categorias/:id` altera o nome; a listagem é ordenada por nome.
+Nomes vazios são recusados; nomes duplicados respondem 409. Uma categoria
+com produtos vinculados não pode ser excluída (400).
+
+**Produto:** exemplo de corpo para `POST /api/produtos` (substitua o ID da categoria):
+
+```json
+{
+  "codigo": "A001",
+  "descricao": "Papel A4",
+  "unidade": "resma",
+  "categoriaId": 1,
+  "tipoControle": "CONSUMO",
+  "marca": "Marca de exemplo",
+  "modelo": "Modelo de exemplo"
+}
+```
+
+`descricao`, `unidade`, `categoriaId` e `tipoControle` são obrigatórios;
+`tipoControle` aceita `CONSUMO` ou `PATRIMONIAL`. `codigo`, `marca` e `modelo`
+são opcionais e podem ser limpos com `null` no `PATCH`. O código é único
+quando preenchido; vários produtos podem ficar sem código. Os corpos exigem
+tipos JSON corretos: `categoriaId` numérico, por exemplo, e não `"1"`.
+
+Produtos são criados ativos. O `PATCH /api/produtos/:id` também aceita
+`{ "ativo": false }` para desativar e `true` para reativar. A consulta retorna
+os dados da categoria junto ao produto. Para preservar bens e histórico,
+trocar `tipoControle` após registrar bens ou movimentações responde 409;
+os demais campos continuam editáveis. A exclusão de produto com bens,
+movimentações ou mínimos vinculados é recusada (400); use a desativação.
+
+Filtros opcionais de `GET /api/produtos`, combinados entre si:
+
+| Parâmetro | Uso |
+| --- | --- |
+| `busca` | trecho da descrição ou código, sem diferenciar maiúsculas |
+| `categoriaId` | ID da categoria |
+| `tipoControle` | `CONSUMO` ou `PATRIMONIAL` |
+| `ativo` | `true` ou `false`; omitido inclui ativos e inativos |
+
+Exemplo: `GET /api/produtos?busca=papel&tipoControle=CONSUMO&ativo=false`.
+A listagem é ordenada por descrição e ID. Dados ou filtros inválidos e
+campos desconhecidos respondem 400; IDs inexistentes respondem 404;
+exclusões bem-sucedidas retornam 204. Os contratos estão no Swagger.
+
+`test/catalogo.e2e-spec.ts` testa CRUD, permissões, filtros e integridade no
+PostgreSQL real, substituindo apenas a validação externa do JWT. Os testes
+unitários cobrem a autorização do catálogo, validação e preservação do tipo
+de controle. Execute `npm test -- --runInBand` e
+`npm run test:e2e -- --runInBand` com o banco de desenvolvimento configurado.
+
+### Estoque mínimo por produto e estoque (Frente 2)
+
+Cada par `(produtoId, estoqueId)` tem, no máximo, uma configuração de mínimo.
+O mesmo produto pode ter mínimos diferentes em estoques diferentes.
+Para criar ou atualizar a configuração, use:
+
+```http
+PUT /api/estoques/1/minimos/2
+Content-Type: application/json
+
+{ "quantidadeMinima": 10 }
+```
+
+Substitua `1` pelo ID do estoque e `2` pelo ID do produto. O `PUT` retorna 200
+tanto na criação quanto na atualização, com os IDs, quantidade e datas da
+configuração. Repetir a operação ou enviar requisições simultâneas não cria
+configurações duplicadas. `quantidadeMinima` é um número JSON inteiro entre
+zero e `2147483647`; valores negativos, fracionários, nulos, strings e campos
+extras respondem 400. IDs devem ser inteiros positivos até `2147483647`.
+
+As consultas usam as permissões por estoque da Frente 1:
+
+- `GET /api/estoques/:estoqueId/minimos` lista somente as configurações desse
+  estoque, ordenadas pela descrição e ID do produto. Inclui um resumo do
+  produto, sem dados operacionais de outros estoques. Sem configurações,
+  retorna `[]`.
+- `GET /api/estoques/:estoqueId/minimos/:produtoId` consulta uma configuração
+  e inclui o resumo do produto. Configuração ausente responde 404; não há
+  conversão automática para zero.
+- `PUT` e `DELETE` exigem admin ou `GERENCIAR` **no estoque solicitado**.
+  Gerenciar outro estoque ou poder editar o catálogo global não basta.
+  Usuários que só podem consultar recebem 403 ao tentar alterar.
+- Leituras permitem `CONSULTAR` ou `GERENCIAR`. Conforme a política atual da
+  Frente 1, admin e o papel global `gestor_consulta` podem consultar todos
+  os estoques. A autorização é verificada a cada requisição.
+- Estoque inexistente ou sem acesso responde 404. Produto inexistente no
+  `PUT` também responde 404. Todas as rotas exigem autenticação.
+
+`DELETE /api/estoques/:estoqueId/minimos/:produtoId` retorna 204 e remove
+somente a configuração. Preserva o produto e os mínimos de outros estoques.
+Se ela já não existir, responde 404. Um mínimo explicitamente configurado
+como zero continua válido; remover a configuração significa deixá-lo sem
+mínimo definido. Estoques e produtos com mínimos vinculados continuam
+protegidos contra exclusão pelas FKs existentes.
+
+Os endpoints aparecem na seção **estoques mínimos** do Swagger. O cálculo
+de alertas da Frente 3 usará essa configuração para comparar saldo e mínimo
+(`saldo <= quantidadeMinima`). O schema e a migration inicial já contêm a
+tabela, a chave única do par e a restrição de quantidade não negativa.
+
+Os testes unitários do módulo e `test/estoques-minimos.e2e-spec.ts` cobrem
+isolamento por estoque, níveis de acesso, revogação, valores inválidos, zero,
+independência entre estoques e requisições concorrentes no PostgreSQL real.
 
 ## Variáveis de ambiente
 

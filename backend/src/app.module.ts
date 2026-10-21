@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './modules/auth/auth.module';
+import { CategoriasModule } from './modules/categorias/categorias.module';
+import { EstoquesModule } from './modules/estoques/estoques.module';
+import { EstoquesMinimosModule } from './modules/estoques-minimos/estoques-minimos.module';
 import { GruposModule } from './modules/grupos/grupos.module';
 import { HealthModule } from './modules/health/health.module';
+import { ProdutosModule } from './modules/produtos/produtos.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -14,6 +18,10 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     UsuariosModule,
     GruposModule,
+    EstoquesModule,
+    CategoriasModule,
+    ProdutosModule,
+    EstoquesMinimosModule,
   ],
 })
 export class AppModule {}
