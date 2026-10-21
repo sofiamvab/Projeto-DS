@@ -60,6 +60,8 @@ npx prisma studio                       # abre o banco no navegador
 | `GET /api/auth/eu` | usuário logado e seus papéis |
 | `GET /api/estoques`, `GET /api/estoques/:id` | lista e consulta estoques permitidos pelos grupos; admin vê todos |
 | `POST /api/estoques`, `PATCH /api/estoques/:id`, `DELETE /api/estoques/:id` | cria, altera/desativa e exclui estoques (só admin) |
+| `GET/POST /api/categorias`, `GET/PATCH/DELETE /api/categorias/:id` | cadastro de categorias do catálogo compartilhado |
+| `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | cadastro de produtos de consumo e patrimoniais |
 | `GET /api/usuarios`, `PATCH /api/usuarios/:id` | lista usuários (após o 1º login) e ativa/desativa (só admin) |
 | `GET/POST /api/grupos`, `GET/PATCH/DELETE /api/grupos/:id` | grupos (só admin) |
 | `PUT/DELETE /api/grupos/:id/membros/:usuarioId` | adiciona/remove membro (só admin) |
@@ -92,6 +94,72 @@ CRUD e isolamento entre grupos. Apenas a validação externa dos tokens é
 substituída por identidades de teste; guards e sincronização de usuários
 continuam reais. Os registros desses testes são identificados por execução
 e removidos ao final.
+
+### Categorias e produtos (Frente 2)
+
+O catálogo é **global e compartilhado**: categorias e produtos não pertencem
+diretamente a um estoque. Admin tem acesso completo; quem tem `GERENCIAR`
+em ao menos um estoque pode criar, editar e excluir esses cadastros globais.
+Quem tem `CONSULTAR` ou `GERENCIAR` em algum estoque pode listar e consultar.
+Somente pertencer a um grupo sem permissões ou ter o papel global
+`gestor_consulta` não basta: o acesso responde 403. A permissão é consultada
+novamente a cada requisição, inclusive após revogação.
+
+Esses endpoints retornam somente o catálogo, sem saldos, mínimos, bens ou
+movimentações de estoques. O controle desses dados continua por estoque.
+Não há alterações no schema nem migrations adicionais nesta entrega.
+
+**Categoria:** `POST /api/categorias` recebe `{ "nome": "Expediente" }`.
+O `PATCH /api/categorias/:id` altera o nome; a listagem é ordenada por nome.
+Nomes vazios são recusados; nomes duplicados respondem 409. Uma categoria
+com produtos vinculados não pode ser excluída (400).
+
+**Produto:** exemplo de corpo para `POST /api/produtos` (substitua o ID da categoria):
+
+```json
+{
+  "codigo": "A001",
+  "descricao": "Papel A4",
+  "unidade": "resma",
+  "categoriaId": 1,
+  "tipoControle": "CONSUMO",
+  "marca": "Marca de exemplo",
+  "modelo": "Modelo de exemplo"
+}
+```
+
+`descricao`, `unidade`, `categoriaId` e `tipoControle` são obrigatórios;
+`tipoControle` aceita `CONSUMO` ou `PATRIMONIAL`. `codigo`, `marca` e `modelo`
+são opcionais e podem ser limpos com `null` no `PATCH`. O código é único
+quando preenchido; vários produtos podem ficar sem código. Os corpos exigem
+tipos JSON corretos: `categoriaId` numérico, por exemplo, e não `"1"`.
+
+Produtos são criados ativos. O `PATCH /api/produtos/:id` também aceita
+`{ "ativo": false }` para desativar e `true` para reativar. A consulta retorna
+os dados da categoria junto ao produto. Para preservar bens e histórico,
+trocar `tipoControle` após registrar bens ou movimentações responde 409;
+os demais campos continuam editáveis. A exclusão de produto com bens,
+movimentações ou mínimos vinculados é recusada (400); use a desativação.
+
+Filtros opcionais de `GET /api/produtos`, combinados entre si:
+
+| Parâmetro | Uso |
+| --- | --- |
+| `busca` | trecho da descrição ou código, sem diferenciar maiúsculas |
+| `categoriaId` | ID da categoria |
+| `tipoControle` | `CONSUMO` ou `PATRIMONIAL` |
+| `ativo` | `true` ou `false`; omitido inclui ativos e inativos |
+
+Exemplo: `GET /api/produtos?busca=papel&tipoControle=CONSUMO&ativo=false`.
+A listagem é ordenada por descrição e ID. Dados ou filtros inválidos e
+campos desconhecidos respondem 400; IDs inexistentes respondem 404;
+exclusões bem-sucedidas retornam 204. Os contratos estão no Swagger.
+
+`test/catalogo.e2e-spec.ts` testa CRUD, permissões, filtros e integridade no
+PostgreSQL real, substituindo apenas a validação externa do JWT. Os testes
+unitários cobrem a autorização do catálogo, validação e preservação do tipo
+de controle. Execute `npm test -- --runInBand` e
+`npm run test:e2e -- --runInBand` com o banco de desenvolvimento configurado.
 
 ## Variáveis de ambiente
 

@@ -2,6 +2,26 @@
 
 > **Em revisão.** A base do backend foi criada do zero, sem o template CInCoders e sem Docker, seguindo a seção 2 do [`ESCOPO.md`](ESCOPO.md). Também está em uso, de forma provisória, PostgreSQL + Prisma 7. Essas decisões aguardam aprovação da equipe. Até lá, vale o ESCOPO quando este arquivo disser algo diferente.
 
+## Catálogo compartilhado — Frente 2
+
+Para os CRUDs de categorias e produtos, mantém-se o modelo v1: ambos são
+cadastros globais, sem adicionar relação direta produto–estoque. O contrato
+definido é: admin consulta e altera; quem possui `GERENCIAR` em algum estoque
+também altera o catálogo global; quem possui `CONSULTAR` ou `GERENCIAR` em algum
+estoque consulta. Sem vínculo de permissão, inclusive com papel global de
+consulta, o acesso é negado. A autorização é reavaliada a cada requisição.
+
+O guard fica em `backend/src/modules/catalogo/`, compartilhado pelos dois
+módulos da Frente 2, sem modificar a autenticação da Frente 1. As respostas
+incluem somente os cadastros e a categoria do produto; saldos, mínimos, bens
+e movimentações não são expostos por esses endpoints globais.
+
+A troca de tipo de controle fica bloqueada quando o produto tem bens ou
+movimentações, preservando o significado do histórico. A verificação e a
+atualização usam uma transação serializável. As FKs existentes impedem
+excluir cadastros em uso. Produtos podem ser desativados. Não há mudança de
+schema, dependências ou variáveis de ambiente nesta entrega.
+
 ## Proposta: adotar os starters CInCoders
 
 **Recomendação: sim.** A imagem do catálogo fixa NestJS/Node 24, React, Keycloak federado via LDAP e deploy de microserviços com Docker Swarm ou Compose. Os templates CInCoders oferecem a estrutura, Dockerfile, lint e integração de autenticação que evitam reconstruir a base. A equipe deve adaptar serviços, entidades e telas mantendo esses padrões.

@@ -133,7 +133,8 @@ Módulos NestJS: `auth`, `usuarios`, `grupos`, `estoques`, `categorias`, `produt
 ### 5.1 Controle de acesso
 - Todo endpoint que lê ou altera dados de um estoque verifica a permissão do usuário naquele estoque (guard/decorator reutilizável, ex.: `@PermissaoEstoque('GERENCIAR')`).
 - `admin` passa em todas as verificações.
-- Listagens retornam **apenas** os estoques (e seus produtos, bens, movimentações e empréstimos) que o usuário pode ver.
+- Listagens de dados por estoque retornam **apenas** os estoques (e seus bens, saldos, movimentações e empréstimos) que o usuário pode ver.
+- **Catálogo compartilhado:** categorias e produtos são cadastros globais, sem vínculo direto com um estoque no modelo v1. `admin` pode consultar e alterar; usuários com `GERENCIAR` em algum estoque podem alterar esses cadastros globais; usuários com `CONSULTAR` ou `GERENCIAR` em algum estoque podem consultar. O catálogo não expõe dados operacionais dos estoques. O papel global `gestor_consulta` sem vínculo não libera o catálogo.
 - O front esconde menus e botões sem permissão, mas **a regra vale no backend** (o front não é proteção).
 
 ### 5.2 Saldo
