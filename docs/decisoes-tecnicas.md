@@ -1,6 +1,36 @@
-# Decisões técnicas da Sprint 2
+# Decisões técnicas
 
-> **Em revisão.** A base do backend foi criada do zero, sem o template CInCoders e sem Docker, seguindo a seção 2 do [`ESCOPO.md`](ESCOPO.md). Também está em uso, de forma provisória, PostgreSQL + Prisma 7. Essas decisões aguardam aprovação da equipe. Até lá, vale o ESCOPO quando este arquivo disser algo diferente.
+Registra as decisões **em uso** no código e o motivo de cada uma. Todas estão na `main`, mas a aprovação formal da equipe ainda está pendente (tabela "Decisões para a equipe confirmar" no documento de status da Sprint 2). Quando este arquivo e o [`ESCOPO.md`](ESCOPO.md) divergirem, vale o ESCOPO até a equipe decidir. As decisões do modelo de dados estão em [`modelo-de-dados.md`](modelo-de-dados.md), marcadas como **(a confirmar)**.
+
+## Arquitetura e ferramentas
+
+| Tema | Decisão | Por quê |
+| --- | --- | --- |
+| Base do projeto | Criado do zero com as CLIs oficiais (`@nestjs/cli` 11 e `create-vite`), sem o template CInCoders | A equipe não teve acesso ao template; o ESCOPO (seção 2) define a stack |
+| Docker | Não usado; PostgreSQL e Keycloak instalados localmente | ESCOPO, seções 2 e 8 |
+| Repositório | Monorepo com `backend/` (um serviço NestJS), `frontend/` e `docs/` | Um serviço só; não há orquestração a versionar |
+| Back-end | NestJS 11 (a 12 já existe) | Versão fixada no ESCOPO |
+| Banco e ORM | PostgreSQL + Prisma 7.10.1 | Sugestão do ESCOPO. A tag `latest` do Prisma apontava para um RC da 8 |
+| Prisma no NestJS | Cliente gerado em CommonJS (`moduleFormat = "cjs"`) e conexão pelo adapter `@prisma/adapter-pg` | O NestJS compila para CommonJS; o Prisma 7 exige driver adapter |
+| Regras no banco | Checks e índice parcial escritos à mão no fim da migration `schema_v1` | O Prisma não gera esse tipo de regra (ver `modelo-de-dados.md`) |
+| Front-end | React 19 + Vite, React Router, TanStack Query, `keycloak-js` | Sugestão do ESCOPO (seção 2) |
+| Lint | ESLint + Prettier nos dois projetos (o modelo do Vite vinha com oxlint) | ESCOPO, seção 11 |
+| Testes | Jest no backend, rodado com `node --experimental-vm-modules`; Vitest no frontend | O Prisma 7 e o `jose` (usado pelo `jwks-rsa`) carregam módulos ESM, que o Jest só aceita com essa opção |
+| Testes e2e | Com PostgreSQL real; só a validação do token é substituída por identidades de teste | Exercita guards, sincronização de usuários e permissões de verdade |
+| CI | GitHub Actions: lint, testes e build do backend e do frontend | ESCOPO, seção 8 ("GitHub Actions simples") |
+
+## Autenticação e autorização
+
+| Tema | Decisão | Por quê |
+| --- | --- | --- |
+| Validação do token | O backend confere assinatura (chaves públicas do realm via JWKS), validade, emissor e client (`azp`) com `jsonwebtoken` + `jwks-rsa` | ESCOPO, seção 2: o backend valida o JWT do Keycloak |
+| Usuário no banco | Criado no primeiro acesso a partir do token; só regravado quando nome, e-mail ou username mudam | Evita uma escrita por requisição |
+| Desenvolvimento sem Keycloak | `AUTH_DEV_USUARIO=admin`, `gestor` ou `consulta`; a API não sobe se estiver ligado com `NODE_ENV=production` | ESCOPO, seção 9: usuário fixo nunca ativo em produção |
+| Keycloak local | Realm `estoque-cin` em `docs/keycloak/realm-dev.json`, um usuário de teste por perfil | ESCOPO, seção 2 |
+| Permissão por estoque | Fica no banco (grupos → `PermissaoEstoque`), verificada por `@PermissaoEstoque()` e pelos filtros do `PermissoesEstoqueService` | ESCOPO, seções 2 e 5.1 |
+| Papel `gestor_consulta` | Consulta **todos** os estoques, só leitura, sem precisar de grupo (decidido em 21/10/2026) | É um papel global da chefia (ESCOPO, seção 3) |
+| Estoque sem acesso | Responde 404, como se não existisse; quem só consulta e tenta alterar recebe 403 | Não revela estoques de outros setores |
+| Erros do banco | Filtro global: duplicado → 409, inexistente → 404, relacionamento inválido → 400 | Mensagens claras sem tratamento em cada service |
 
 ## Catálogo compartilhado — Frente 2
 
@@ -22,26 +52,10 @@ atualização usam uma transação serializável. As FKs existentes impedem
 excluir cadastros em uso. Produtos podem ser desativados. Não há mudança de
 schema, dependências ou variáveis de ambiente nesta entrega.
 
-## Proposta: adotar os starters CInCoders
+## Pontos em aberto
 
-**Recomendação: sim.** A imagem do catálogo fixa NestJS/Node 24, React, Keycloak federado via LDAP e deploy de microserviços com Docker Swarm ou Compose. Os templates CInCoders oferecem a estrutura, Dockerfile, lint e integração de autenticação que evitam reconstruir a base. A equipe deve adaptar serviços, entidades e telas mantendo esses padrões.
+- **`gestor_consulta` no catálogo:** o papel consulta todos os estoques, mas o catálogo (acima) ainda exige vínculo com algum grupo. Na prática, a chefia sem grupo vê os estoques e recebe 403 em categorias e produtos. A equipe precisa decidir se mantém essa exceção ou libera a leitura do catálogo para o papel.
+- **Login na apresentação da Sprint 2:** demonstrar o Keycloak local ou só o usuário fixo de desenvolvimento.
+- **Termo:** título ("Termo de Responsabilidade" para todos ou "Termo de Acautelamento Provisório" para servidor e celetista) e se a numeração reinicia todo ano (ESCOPO, seção 12).
 
-## Organização do repositório
-
-O grupo escolheu um monorepositório `estoque-cin/`. Colocar cada serviço NestJS sob `backend/`, a aplicação React em `frontend/` e a orquestração em `deploy/`. Importar os templates CInCoders preservando estrutura, lint, Dockerfiles e autenticação. O deploy deverá reunir os serviços pela configuração de Compose; validar com o cliente se Compose é suficiente para a sprint ou se é exigido Swarm.
-
-## Risco de escopo
-
-O fluxo funcional ainda precisa ser testado de ponta a ponta. Keycloak e RBAC são importantes, mas podem exigir configuração externa e credenciais que não estarão disponíveis em todos os computadores. Confirmar acesso ao realm e incluir instruções de desenvolvimento. Não remover autenticação do código-base sem alinhamento com o responsável técnico; se necessário, usar a configuração de desenvolvimento prevista pelo starter.
-
-## Questões para fechar antes de implementar
-
-1. A Sprint 2 precisa demonstrar login funcional ou basta manter a integração-base e documentar a configuração?
-2. A tela deve operar em um único estoque selecionado, ou a seleção e isolamento por estoque já precisam funcionar?
-3. Empréstimo é só de patrimônio individual ou também de itens de consumo em quantidade?
-4. O mínimo aciona alerta com `saldo <= quantidade mínima` (recomendado), ou apenas quando ficar abaixo?
-5. Quais são os campos obrigatórios do termo e qual é o método de assinatura esperado nesta etapa?
-
-## Limite desta estrutura
-
-Os links fornecidos apontam para a documentação dos templates, mas a documentação e os repositórios-base não foram carregados neste ambiente. Portanto, esta estrutura registra arquitetura e requisitos; os diretórios de aplicação devem ser inicializados com as instruções oficiais antes de adaptar código, sem inventar configurações específicas de Keycloak/LDAP.
+Já respondidas pelo ESCOPO: o isolamento por estoque está implementado (seção 5.1); só bens patrimoniais são emprestados (seção 5.4); o alerta de estoque baixo dispara com saldo **menor ou igual** ao mínimo (seção 5.6).
