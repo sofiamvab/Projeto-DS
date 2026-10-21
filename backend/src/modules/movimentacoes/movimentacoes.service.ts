@@ -13,6 +13,8 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
+import { ListarSaldosDto } from './dto/listar-saldos.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSaidaDto } from './dto/registrar-saida.dto';
 
@@ -37,6 +39,12 @@ const PRODUTO_RESUMO = {
   unidade: true,
 } as const;
 
+const ESTOQUE_RESUMO = { id: true, nome: true } as const;
+
+// Pernambuco não tem horário de verão: o dia em Recife é sempre UTC-3.
+const FUSO_RECIFE = '-03:00';
+const UM_DIA_MS = 86_400_000;
+
 @Injectable()
 export class MovimentacoesService {
   constructor(
@@ -60,6 +68,114 @@ export class MovimentacoesService {
     return this.registrar(TipoMovimentacao.SAIDA, estoqueId, dto, usuario);
   }
 
+  async listarSaldos(
+    estoqueId: number,
+    filtros: ListarSaldosDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.garantirConsulta(usuario, estoqueId);
+    const busca = filtros.busca?.trim();
+    const saldos = await this.calcularSaldos(this.prisma, estoqueId, {
+      produto: {
+        tipoControle: TipoControle.CONSUMO,
+        categoriaId: filtros.categoriaId,
+        ...(busca
+          ? {
+              OR: [
+                {
+                  descricao: { contains: busca, mode: 'insensitive' as const },
+                },
+                { codigo: { contains: busca, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+    });
+    const produtos = await this.prisma.produto.findMany({
+      where: { id: { in: [...saldos.keys()] } },
+      orderBy: [{ descricao: 'asc' }, { id: 'asc' }],
+      select: { ...PRODUTO_RESUMO, ativo: true, categoria: true },
+    });
+    return produtos.map((produto) => ({
+      produto,
+      saldo: saldos.get(produto.id) ?? 0,
+    }));
+  }
+
+  async buscarSaldo(
+    estoqueId: number,
+    produtoId: number,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.garantirConsulta(usuario, estoqueId);
+    const produto = await this.prisma.produto.findUnique({
+      where: { id: produtoId },
+      select: {
+        ...PRODUTO_RESUMO,
+        ativo: true,
+        tipoControle: true,
+        categoria: true,
+      },
+    });
+    if (!produto) throw new NotFoundException('Produto não encontrado.');
+    const { tipoControle, ...resumo } = produto;
+    if (tipoControle !== TipoControle.CONSUMO) {
+      throw new BadRequestException(
+        'Saldo de produto patrimonial é contado pelos bens, não por quantidade.',
+      );
+    }
+    // Produto nunca movimentado neste estoque tem saldo zero, não 404.
+    const saldo = await this.calcularSaldo(this.prisma, produtoId, estoqueId);
+    return { produto: resumo, saldo };
+  }
+
+  async listarMovimentacoes(
+    estoqueId: number,
+    filtros: ListarMovimentacoesDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.garantirConsulta(usuario, estoqueId);
+    // `de` e `ate` são dias inteiros no fuso de Recife; `ate` é inclusivo.
+    const inicio =
+      filtros.de && new Date(`${filtros.de}T00:00:00${FUSO_RECIFE}`);
+    const fim =
+      filtros.ate &&
+      new Date(
+        new Date(`${filtros.ate}T00:00:00${FUSO_RECIFE}`).getTime() + UM_DIA_MS,
+      );
+    if (inicio && fim && inicio >= fim) {
+      throw new BadRequestException(
+        'A data inicial não pode ser depois da data final.',
+      );
+    }
+
+    const pagina = filtros.pagina ?? 1;
+    const limite = filtros.limite ?? 50;
+    const where: Prisma.MovimentacaoWhereInput = {
+      // Transferências recebidas também fazem parte do histórico do estoque.
+      OR: [{ estoqueId }, { estoqueDestinoId: estoqueId }],
+      tipo: filtros.tipo,
+      produtoId: filtros.produtoId,
+      dataHora: { gte: inicio || undefined, lt: fim || undefined },
+    };
+    const [itens, total] = await this.prisma.$transaction([
+      this.prisma.movimentacao.findMany({
+        where,
+        orderBy: [{ dataHora: 'desc' }, { id: 'desc' }],
+        skip: (pagina - 1) * limite,
+        take: limite,
+        include: {
+          produto: { select: PRODUTO_RESUMO },
+          estoque: { select: ESTOQUE_RESUMO },
+          estoqueDestino: { select: ESTOQUE_RESUMO },
+          usuario: { select: { id: true, nome: true } },
+        },
+      }),
+      this.prisma.movimentacao.count({ where }),
+    ]);
+    return { itens, total, pagina, limite };
+  }
+
   // Saldo de um produto de consumo em um estoque, sempre calculado a partir
   // das movimentações. Recebe o cliente da transação para enxergar o mesmo
   // estado que será gravado.
@@ -68,24 +184,57 @@ export class MovimentacoesService {
     produtoId: number,
     estoqueId: number,
   ): Promise<number> {
+    const saldos = await this.calcularSaldos(cliente, estoqueId, { produtoId });
+    return saldos.get(produtoId) ?? 0;
+  }
+
+  // Saldos de todos os produtos movimentados no estoque que passam no filtro,
+  // em duas consultas agrupadas (e não uma por produto).
+  private async calcularSaldos(
+    cliente: Prisma.TransactionClient,
+    estoqueId: number,
+    filtro: Prisma.MovimentacaoWhereInput,
+  ): Promise<Map<number, number>> {
     const porTipo = await cliente.movimentacao.groupBy({
-      by: ['tipo'],
-      where: { produtoId, estoqueId },
+      by: ['produtoId', 'tipo'],
+      where: { ...filtro, estoqueId },
       _sum: { quantidade: true },
     });
-    const recebidas = await cliente.movimentacao.aggregate({
+    const recebidas = await cliente.movimentacao.groupBy({
+      by: ['produtoId'],
       where: {
-        produtoId,
+        ...filtro,
         estoqueDestinoId: estoqueId,
         tipo: TipoMovimentacao.TRANSFERENCIA,
       },
       _sum: { quantidade: true },
     });
-    return porTipo.reduce(
-      (saldo, grupo) =>
-        saldo +
+    const saldos = new Map<number, number>();
+    const somar = (produtoId: number, valor: number) =>
+      saldos.set(produtoId, (saldos.get(produtoId) ?? 0) + valor);
+    for (const grupo of recebidas) {
+      somar(grupo.produtoId, grupo._sum.quantidade ?? 0);
+    }
+    for (const grupo of porTipo) {
+      somar(
+        grupo.produtoId,
         (SINAL_NO_SALDO[grupo.tipo] ?? 0) * (grupo._sum.quantidade ?? 0),
-      recebidas._sum.quantidade ?? 0,
+      );
+    }
+    return saldos;
+  }
+
+  private async garantirConsulta(
+    usuario: UsuarioAutenticado,
+    estoqueId: number,
+  ) {
+    if (!(await this.prisma.estoque.count({ where: { id: estoqueId } }))) {
+      throw new NotFoundException('Estoque não encontrado.');
+    }
+    await this.permissoes.verificar(
+      usuario,
+      estoqueId,
+      NivelPermissao.CONSULTAR,
     );
   }
 
@@ -195,7 +344,10 @@ export class MovimentacoesService {
 
 function ehAguaMineral(nomeCategoria: string) {
   return (
-    nomeCategoria.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase() ===
-    CATEGORIA_AGUA_MINERAL
+    nomeCategoria
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '') // remove os acentos
+      .trim()
+      .toLowerCase() === CATEGORIA_AGUA_MINERAL
   );
 }
