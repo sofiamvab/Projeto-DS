@@ -1,5 +1,5 @@
 # Frontend
 
-Aplicação React baseada no template oficial CInCoders.
+Aplicação React (TypeScript), ainda não criada. É responsabilidade da Frente 5 (seção 9 do [`docs/ESCOPO.md`](../docs/ESCOPO.md)). Sugestão do ESCOPO: Vite, React Router, TanStack Query e `keycloak-js`, seguindo o visual de [`docs/referencias/mockup-abas.html`](../docs/referencias/mockup-abas.html).
 
-Inicialize a aplicação seguindo o template e a documentação oficial do CInCoders. Preserve login OIDC/Keycloak, refresh de token, RBAC, testes, lint, Dockerfile e organização do projeto-base; use o realm institucional federado via LDAP. Depois atualize este arquivo com comandos e variáveis realmente usados.
+Quando o projeto existir, documente aqui os comandos e as variáveis realmente usados.

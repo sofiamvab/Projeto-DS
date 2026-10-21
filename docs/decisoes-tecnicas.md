@@ -1,5 +1,7 @@
 # Decisões técnicas da Sprint 2
 
+> **Em revisão.** A base do backend foi criada do zero, sem o template CInCoders e sem Docker, seguindo a seção 2 do [`ESCOPO.md`](ESCOPO.md). Também está em uso, de forma provisória, PostgreSQL + Prisma 7. Essas decisões aguardam aprovação da equipe. Até lá, vale o ESCOPO quando este arquivo disser algo diferente.
+
 ## Proposta: adotar os starters CInCoders
 
 **Recomendação: sim.** A imagem do catálogo fixa NestJS/Node 24, React, Keycloak federado via LDAP e deploy de microserviços com Docker Swarm ou Compose. Os templates CInCoders oferecem a estrutura, Dockerfile, lint e integração de autenticação que evitam reconstruir a base. A equipe deve adaptar serviços, entidades e telas mantendo esses padrões.
