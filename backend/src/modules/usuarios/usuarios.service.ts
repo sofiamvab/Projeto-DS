@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Usuario } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -43,5 +47,26 @@ export class UsuariosService {
       where: { id: existente.id },
       data: { nome: dados.nome, email: dados.email, username: dados.username },
     });
+  }
+
+  // Usuários aparecem aqui depois do primeiro login.
+  listar() {
+    return this.prisma.usuario.findMany({
+      orderBy: { nome: 'asc' },
+      include: {
+        grupos: { include: { grupo: { select: { id: true, nome: true } } } },
+      },
+    });
+  }
+
+  async definirAtivo(id: number, ativo: boolean, idDeQuemAltera: number) {
+    if (id === idDeQuemAltera && !ativo) {
+      throw new BadRequestException('Você não pode desativar a si mesmo.');
+    }
+    const existe = await this.prisma.usuario.count({ where: { id } });
+    if (!existe) {
+      throw new NotFoundException('Usuário não encontrado.');
+    }
+    return this.prisma.usuario.update({ where: { id }, data: { ativo } });
   }
 }

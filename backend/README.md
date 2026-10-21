@@ -32,7 +32,9 @@ Toda rota exige um token do Keycloak no cabeçalho `Authorization: Bearer <token
 2. cria ou atualiza o `Usuario` no banco a partir do token (`sub`, nome, e-mail, username);
 3. lê os papéis globais `admin` e `gestor_consulta` (realm roles).
 
-Nos controllers, use `@UsuarioAtual()` para receber o usuário logado e `@Publico()` para liberar uma rota sem login.
+Nos controllers, use `@UsuarioAtual()` para receber o usuário logado, `@Publico()` para liberar uma rota sem login e `@SomenteAdmin()` para restringir ao papel `admin`.
+
+Erros conhecidos do banco viram respostas claras automaticamente: registro duplicado → 409, registro inexistente → 404, relacionamento inválido → 400.
 
 **Usuário fixo de desenvolvimento:** com `AUTH_DEV_USUARIO=admin`, `gestor` ou `consulta` no `.env`, o token é ignorado e toda requisição entra como esse usuário. Serve para desenvolver sem o Keycloak. A API se recusa a subir se a variável estiver ligada com `NODE_ENV=production`.
 
@@ -56,6 +58,10 @@ npx prisma studio                       # abre o banco no navegador
 | --- | --- |
 | `GET /api/health` | healthcheck, sem login |
 | `GET /api/auth/eu` | usuário logado e seus papéis |
+| `GET /api/usuarios`, `PATCH /api/usuarios/:id` | lista usuários (após o 1º login) e ativa/desativa (só admin) |
+| `GET/POST /api/grupos`, `GET/PATCH/DELETE /api/grupos/:id` | grupos (só admin) |
+| `PUT/DELETE /api/grupos/:id/membros/:usuarioId` | adiciona/remove membro (só admin) |
+| `PUT/DELETE /api/grupos/:id/permissoes/:estoqueId` | define (`GERENCIAR`/`CONSULTAR`) ou remove a permissão do grupo no estoque (só admin) |
 | `/api/docs` | documentação Swagger (botão **Authorize** para colar o token) |
 
 ## Variáveis de ambiente
