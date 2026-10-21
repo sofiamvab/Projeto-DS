@@ -13,21 +13,17 @@ Sistema de controle de estoque, patrimônio e empréstimos para setores e labora
 ```text
 backend/       serviços da API NestJS
 frontend/      aplicação React
-docs/          decisões técnicas e modelo de dados
+docs/          escopo, decisões técnicas, modelo de dados e referências
 CONTRIBUTING.md
 ```
 
 ## Estado atual
 
-O repositório tem a estrutura e a documentação inicial do projeto. As aplicações do `backend/` e do `frontend/` ainda precisam ser implementadas; por isso, a execução do sistema ainda não está disponível.
+O `backend/` já tem o esqueleto NestJS 11 com as dependências iniciais, mas ainda sem regras de negócio, banco ou login. O `frontend/` ainda não foi criado. Escopo, modelo de dados, regras e divisão da equipe estão em [`docs/ESCOPO.md`](docs/ESCOPO.md).
 
 ## Fluxo mínimo previsto
 
-1. Cadastrar item com nome, categoria, quantidade, quantidade mínima e localização.
-2. Listar itens e sinalizar estoque baixo quando `quantidade_disponivel <= quantidade_minima`.
-3. Registrar empréstimo com item, responsável, quantidade, data de saída e prazo, reduzindo o saldo disponível.
-4. Listar empréstimos como ativo, atrasado ou devolvido. O atraso é calculado pelo prazo enquanto o item não for devolvido.
-5. Registrar devolução e repor o saldo do item.
+Os requisitos do MVP (estoques, permissões, produtos, bens, movimentações, empréstimos e termo) estão na seção 6.1 do [`docs/ESCOPO.md`](docs/ESCOPO.md).
 
 ## Critérios de pronto
 
@@ -40,7 +36,7 @@ O repositório tem a estrutura e a documentação inicial do projeto. As aplica�
 
 ## Instalação e execução
 
-Os comandos abaixo criam os esqueletos iniciais das aplicações e instalam suas dependências npm. Eles ainda não implementam o fluxo de estoque e empréstimos.
+Os comandos abaixo instalam e executam o que já existe. Eles ainda não implementam o fluxo de estoque e empréstimos.
 
 ### Pré-requisitos
 
@@ -67,35 +63,27 @@ No terminal, a partir da raiz do repositório:
 
 ```bash
 cd backend
-npx @nestjs/cli@11 new api --package-manager npm --skip-git
-cd api
+npm install
 npm run start:dev
 ```
 
 O servidor de desenvolvimento fica disponível em `http://localhost:3000`.
 
+O npm 11 mostra avisos `allow-scripts` durante a instalação; por enquanto podem ser ignorados.
+
 ### Front-end — React com Vite
 
-Abra outro terminal na raiz do repositório:
-
-```bash
-cd frontend
-npm create vite@latest web -- --template react-ts
-cd web
-npm install
-npm run dev
-```
-
-O Vite mostra no terminal o endereço local da aplicação, normalmente `http://localhost:5173`.
+Ainda não criado (Frente 5, ver seção 9 do [`docs/ESCOPO.md`](docs/ESCOPO.md)).
 
 ### Autenticação
 
-O Keycloak federado ao LDAP é institucional e não precisa ser instalado junto com as aplicações. A integração local depende do endereço do realm e das configurações de cliente fornecidas pela equipe responsável. Não coloque credenciais ou segredos no repositório.
+Em produção, o login usa o Keycloak institucional federado ao LDAP. Em desenvolvimento, sem acesso ao LDAP da UFPE, a equipe vai usar um Keycloak local com usuários de teste, exportado em `docs/keycloak/realm-dev.json` (ainda não criado). Não coloque credenciais ou segredos no repositório.
 
 As dependências geradas ficam nos `package.json` de cada aplicação. Adicione novas bibliotecas ao manifesto correspondente quando forem escolhidas para implementar as funcionalidades do projeto.
 
 ## Documentação
 
+- [`docs/ESCOPO.md`](docs/ESCOPO.md): escopo, modelo de dados, regras de negócio e divisão da equipe (fonte de verdade).
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): regras de contribuição.
 - [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md): entidades e regras de consistência.
 - [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md): decisões e pontos pendentes de arquitetura.
