@@ -13,7 +13,7 @@ API em NestJS 11 com Node.js 24 (TypeScript), PostgreSQL e Prisma 7. Estrutura, 
 
    No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\<versão>\bin`. Também dá para criar o banco pelo pgAdmin.
 3. Copie `.env.example` para `.env` e coloque a senha na `DATABASE_URL`.
-   Sem o Keycloak instalado, coloque também `AUTH_DEV_USUARIO=admin` (ver [Login](#login)).
+   Para o login de verdade, suba o Keycloak local ([`docs/keycloak/README.md`](../docs/keycloak/README.md)). Sem ele, coloque `AUTH_DEV_USUARIO=admin` (ver [Login](#login)).
 4. Instale, crie as tabelas e rode:
 
    ```bash

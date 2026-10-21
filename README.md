@@ -77,7 +77,7 @@ Ainda não criado (Frente 5, ver seção 9 do [`docs/ESCOPO.md`](docs/ESCOPO.md)
 
 ### Autenticação
 
-Em produção, o login usa o Keycloak institucional federado ao LDAP. Em desenvolvimento, sem acesso ao LDAP da UFPE, a equipe vai usar um Keycloak local com usuários de teste, exportado em `docs/keycloak/realm-dev.json` (ainda não criado). Não coloque credenciais ou segredos no repositório.
+Em produção, o login usa o Keycloak institucional federado ao LDAP. Em desenvolvimento, sem acesso ao LDAP da UFPE, a equipe usa um Keycloak local com um usuário de teste por perfil: instalação e senhas em [`docs/keycloak/README.md`](docs/keycloak/README.md). Não coloque credenciais reais ou segredos no repositório.
 
 As dependências geradas ficam nos `package.json` de cada aplicação. Adicione novas bibliotecas ao manifesto correspondente quando forem escolhidas para implementar as funcionalidades do projeto.
 
