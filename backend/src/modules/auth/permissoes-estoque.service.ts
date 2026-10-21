@@ -94,4 +94,25 @@ export class PermissoesEstoqueService {
   private gruposDoUsuario(usuario: UsuarioAutenticado): Prisma.GrupoWhereInput {
     return { membros: { some: { usuarioId: usuario.id } } };
   }
+
+  // Resumo para o front montar o menu (ESCOPO 7): o gestor de estoque não tem
+  // papel no Keycloak, só grupos com GERENCIAR.
+  async resumo(usuario: UsuarioAutenticado) {
+    if (usuario.papeis.includes(PAPEL_ADMIN)) {
+      return { gerenciaEstoques: true, consultaEstoques: true };
+    }
+    const niveis = await this.prisma.permissaoEstoque.findMany({
+      where: { grupo: this.gruposDoUsuario(usuario) },
+      select: { nivel: true },
+      distinct: ['nivel'],
+    });
+    return {
+      gerenciaEstoques: niveis.some(
+        (p) => p.nivel === NivelPermissao.GERENCIAR,
+      ),
+      consultaEstoques:
+        niveis.some((p) => p.nivel === NivelPermissao.CONSULTAR) ||
+        usuario.papeis.includes(PAPEL_GESTOR_CONSULTA),
+    };
+  }
 }

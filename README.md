@@ -19,7 +19,7 @@ CONTRIBUTING.md
 
 ## Estado atual
 
-O `backend/` já tem o esqueleto NestJS 11 com as dependências iniciais, mas ainda sem regras de negócio, banco ou login. O `frontend/` ainda não foi criado. Escopo, modelo de dados, regras e divisão da equipe estão em [`docs/ESCOPO.md`](docs/ESCOPO.md).
+O `backend/` tem a API com banco (PostgreSQL + Prisma), login pelo Keycloak, grupos e permissões por estoque. O `frontend/` tem a base React com login, menu por perfil e as telas ainda em construção. Escopo, modelo de dados, regras e divisão da equipe estão em [`docs/ESCOPO.md`](docs/ESCOPO.md).
 
 ## Fluxo mínimo previsto
 
@@ -67,13 +67,22 @@ npm install
 npm run start:dev
 ```
 
-O servidor de desenvolvimento fica disponível em `http://localhost:3000`.
+O servidor de desenvolvimento fica disponível em `http://localhost:3000`. Banco, variáveis e login: [`backend/README.md`](backend/README.md).
 
 O npm 11 mostra avisos `allow-scripts` durante a instalação; por enquanto podem ser ignorados.
 
 ### Front-end — React com Vite
 
-Ainda não criado (Frente 5, ver seção 9 do [`docs/ESCOPO.md`](docs/ESCOPO.md)).
+Em outro terminal, a partir da raiz do repositório:
+
+```bash
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Abra `http://localhost:5173`. Login e variáveis: [`frontend/README.md`](frontend/README.md).
 
 ### Autenticação
 
