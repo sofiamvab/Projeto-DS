@@ -1,5 +1,8 @@
-// Schema do banco (PostgreSQL). Os modelos da seção 4 do docs/ESCOPO.md entram aqui.
+// Schema do banco (PostgreSQL), versão 1, a partir da seção 4 do docs/ESCOPO.md.
 // Depois de alterar este arquivo: npx prisma migrate dev --name <descricao>
+//
+// Regras que o Prisma não expressa ficam em SQL na migration inicial
+// (prisma/migrations/*_schema_v1/migration.sql): checks e índices parciais.
 
 generator client {
   provider     = "prisma-client"
@@ -10,4 +13,320 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum NivelPermissao {
+  GERENCIAR
+  CONSULTAR
+}
+
+enum TipoControle {
+  CONSUMO
+  PATRIMONIAL
+}
+
+enum SituacaoBem {
+  DISPONIVEL
+  EM_USO
+  EMPRESTADO
+  EM_TRANSITO
+  DOADO
+  AGUARDANDO_BAIXA
+  BAIXADO
+}
+
+enum TipoMovimentacao {
+  ENTRADA
+  SAIDA
+  AJUSTE_CONTAGEM
+  TRANSFERENCIA
+  EMPRESTIMO
+  DEVOLUCAO
+  BAIXA
+  ESTORNO
+}
+
+enum TipoVinculo {
+  ALUNO
+  SERVIDOR
+  CELETISTA_TERCEIRIZADO
+}
+
+enum StatusEmprestimo {
+  ABERTO
+  DEVOLVIDO_PARCIAL
+  DEVOLVIDO
+}
+
+enum StatusTermo {
+  GERADO
+  ASSINADO
+}
+
+// ---------------------------------------------------------------------------
+// Acesso
+// ---------------------------------------------------------------------------
+
+// Criado/atualizado a partir do token do Keycloak no primeiro acesso.
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  keycloakId   String   @unique
+  nome         String
+  email        String?
+  username     String   @unique
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  grupos                 GrupoMembro[]
+  movimentacoes          Movimentacao[]
+  emprestimosRegistrados Emprestimo[]
+  devolucoesRegistradas  EmprestimoItem[]
+}
+
+model Grupo {
+  id           Int      @id @default(autoincrement())
+  nome         String   @unique
+  descricao    String?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  membros    GrupoMembro[]
+  permissoes PermissaoEstoque[]
+}
+
+model GrupoMembro {
+  id           Int      @id @default(autoincrement())
+  grupoId      Int
+  usuarioId    Int
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  grupo   Grupo   @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([grupoId, usuarioId])
+}
+
+model PermissaoEstoque {
+  id           Int            @id @default(autoincrement())
+  grupoId      Int
+  estoqueId    Int
+  nivel        NivelPermissao
+  criadoEm     DateTime       @default(now())
+  atualizadoEm DateTime       @updatedAt
+
+  grupo   Grupo   @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  estoque Estoque @relation(fields: [estoqueId], references: [id], onDelete: Cascade)
+
+  @@unique([grupoId, estoqueId])
+}
+
+// ---------------------------------------------------------------------------
+// Estoque e catálogo
+// ---------------------------------------------------------------------------
+
+model Estoque {
+  id           Int      @id @default(autoincrement())
+  nome         String   @unique
+  descricao    String?
+  localizacao  String? // bloco/sala
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  permissoes              PermissaoEstoque[]
+  minimos                 EstoqueMinimo[]
+  bens                    Bem[]
+  movimentacoes           Movimentacao[]     @relation("MovimentacaoOrigem")
+  transferenciasRecebidas Movimentacao[]     @relation("MovimentacaoDestino")
+  emprestimos             Emprestimo[]
+}
+
+model Categoria {
+  id           Int      @id @default(autoincrement())
+  nome         String   @unique
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  produtos Produto[]
+}
+
+model Produto {
+  id           Int          @id @default(autoincrement())
+  codigo       String?      @unique // ex.: A001 (planilha atual)
+  descricao    String
+  unidade      String // und, cx, resma, galão 20L...
+  categoriaId  Int
+  tipoControle TipoControle
+  marca        String?
+  modelo       String?
+  ativo        Boolean      @default(true)
+  criadoEm     DateTime     @default(now())
+  atualizadoEm DateTime     @updatedAt
+
+  categoria     Categoria       @relation(fields: [categoriaId], references: [id])
+  minimos       EstoqueMinimo[]
+  bens          Bem[]
+  movimentacoes Movimentacao[]
+}
+
+// O mínimo é por estoque, não global (ESCOPO 4 e 5.6).
+model EstoqueMinimo {
+  id               Int      @id @default(autoincrement())
+  produtoId        Int
+  estoqueId        Int
+  quantidadeMinima Int
+  criadoEm         DateTime @default(now())
+  atualizadoEm     DateTime @updatedAt
+
+  produto Produto @relation(fields: [produtoId], references: [id])
+  estoque Estoque @relation(fields: [estoqueId], references: [id])
+
+  @@unique([produtoId, estoqueId])
+}
+
+// ---------------------------------------------------------------------------
+// Bens patrimoniais (unidades individuais de produtos PATRIMONIAL)
+// ---------------------------------------------------------------------------
+
+// Regra no banco (migration): tombamento OU numeroSerie é obrigatório.
+model Bem {
+  id                    Int         @id @default(autoincrement())
+  produtoId             Int
+  tombamento            String?     @unique
+  numeroSerie           String?
+  estoqueId             Int // onde está guardado
+  localizacao           String? // bloco/sala/lab
+  codigoUnidadeSipac    String?
+  unidadeAdministrativa String?
+  responsavelDireto     String?
+  situacao              SituacaoBem @default(DISPONIVEL)
+  // Diferente de GERINFRA = bem de outro setor só guardado aqui: não pode ser
+  // emprestado nem movimentado (RF15).
+  setorProprietario     String      @default("GERINFRA")
+  observacoes           String?
+  criadoEm              DateTime    @default(now())
+  atualizadoEm          DateTime    @updatedAt
+
+  produto         Produto          @relation(fields: [produtoId], references: [id])
+  estoque         Estoque          @relation(fields: [estoqueId], references: [id])
+  movimentacoes   Movimentacao[]
+  emprestimoItens EmprestimoItem[]
+
+  @@index([estoqueId, situacao])
+}
+
+// ---------------------------------------------------------------------------
+// Movimentações (livro-razão: o saldo é sempre calculado a partir delas)
+// ---------------------------------------------------------------------------
+
+// Nunca é editada nem apagada; correções são feitas com um ESTORNO.
+// Regras no banco (migration): quantidade > 0, exceto em AJUSTE_CONTAGEM, em
+// que `quantidade` é a diferença (contado - saldo anterior) e pode ser negativa ou zero.
+model Movimentacao {
+  id                      Int              @id @default(autoincrement())
+  tipo                    TipoMovimentacao
+  produtoId               Int
+  bemId                   Int? // quando o produto é patrimonial
+  estoqueId               Int
+  estoqueDestinoId        Int? // só em TRANSFERENCIA
+  quantidade              Int
+  quantidadeContada       Int? // só em AJUSTE_CONTAGEM: o que foi contado na conferência
+  dataHora                DateTime         @default(now())
+  usuarioId               Int
+  observacao              String?
+  notaFiscal              String?
+  fornecedor              String?
+  emprestimoId            Int?
+  movimentacaoEstornadaId Int?             @unique // uma movimentação só pode ser estornada uma vez
+  criadoEm                DateTime         @default(now())
+  atualizadoEm            DateTime         @updatedAt
+
+  produto               Produto       @relation(fields: [produtoId], references: [id])
+  bem                   Bem?          @relation(fields: [bemId], references: [id], onDelete: Restrict)
+  estoque               Estoque       @relation("MovimentacaoOrigem", fields: [estoqueId], references: [id])
+  estoqueDestino        Estoque?      @relation("MovimentacaoDestino", fields: [estoqueDestinoId], references: [id], onDelete: Restrict)
+  usuario               Usuario       @relation(fields: [usuarioId], references: [id])
+  emprestimo            Emprestimo?   @relation(fields: [emprestimoId], references: [id], onDelete: Restrict)
+  movimentacaoEstornada Movimentacao? @relation("Estorno", fields: [movimentacaoEstornadaId], references: [id], onDelete: Restrict)
+  estorno               Movimentacao? @relation("Estorno")
+
+  @@index([produtoId, estoqueId])
+  @@index([estoqueId, dataHora])
+}
+
+// ---------------------------------------------------------------------------
+// Empréstimos e termo
+// ---------------------------------------------------------------------------
+
+// Campos obrigatórios variam por tipoVinculo (ESCOPO 4); a validação fica nos DTOs.
+model Tomador {
+  id           Int         @id @default(autoincrement())
+  nome         String
+  tipoVinculo  TipoVinculo
+  cpf          String?     @unique
+  siape        String?     @unique
+  curso        String?
+  lotacao      String?
+  cargo        String?
+  telefone     String?
+  email        String?
+  criadoEm     DateTime    @default(now())
+  atualizadoEm DateTime    @updatedAt
+
+  emprestimos Emprestimo[]
+}
+
+// Número do termo guardado como (ano, numero), exibido como "012/2026".
+// Assim o formato pode mudar sem migration (questão em aberto 3 do ESCOPO).
+// "Em atraso" não é gravado: status != DEVOLVIDO e prazoDevolucao < hoje.
+model Emprestimo {
+  id                   Int              @id @default(autoincrement())
+  ano                  Int
+  numero               Int
+  tomadorId            Int
+  estoqueId            Int
+  unidadeAcautelamento String           @default("DIRETORIA DO CENTRO DE INFORMÁTICA - CIN")
+  dataRetirada         DateTime         @default(now())
+  prazoDevolucao       DateTime?        @db.Date // nulo = "INDEFINIDO", só para SERVIDOR
+  status               StatusEmprestimo @default(ABERTO)
+  statusTermo          StatusTermo      @default(GERADO)
+  arquivoTermoAssinado String? // caminho do upload do termo assinado
+  usuarioResponsavelId Int
+  observacoes          String?
+  criadoEm             DateTime         @default(now())
+  atualizadoEm         DateTime         @updatedAt
+
+  tomador            Tomador          @relation(fields: [tomadorId], references: [id])
+  estoque            Estoque          @relation(fields: [estoqueId], references: [id])
+  usuarioResponsavel Usuario          @relation(fields: [usuarioResponsavelId], references: [id])
+  itens              EmprestimoItem[]
+  movimentacoes      Movimentacao[]
+
+  @@unique([ano, numero])
+  @@index([status, prazoDevolucao])
+}
+
+// Regra no banco (migration): um bem não pode estar em dois empréstimos sem devolução.
+model EmprestimoItem {
+  id                  Int       @id @default(autoincrement())
+  emprestimoId        Int
+  bemId               Int
+  dataDevolucao       DateTime?
+  estadoDevolucao     String?
+  observacaoDevolucao String?
+  usuarioDevolucaoId  Int? // quem registrou a devolução (auditoria)
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
+
+  emprestimo       Emprestimo @relation(fields: [emprestimoId], references: [id], onDelete: Cascade)
+  bem              Bem        @relation(fields: [bemId], references: [id])
+  usuarioDevolucao Usuario?   @relation(fields: [usuarioDevolucaoId], references: [id], onDelete: Restrict)
+
+  @@unique([emprestimoId, bemId])
 }
