@@ -1,0 +1,375 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication, UnauthorizedException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configurarApp } from '../src/app.setup';
+import { DadosToken, TokenService } from '../src/modules/auth/token.service';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+describe('Movimentações de consumo e saldo (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const sufixo = randomUUID();
+  const estoques: number[] = [];
+  const categorias: number[] = [];
+  const grupos: number[] = [];
+  const usuarios: Record<string, number> = {};
+  // Produtos de consumo comuns, de água mineral e um patrimonial.
+  const produto: Record<'papel' | 'cafe' | 'agua' | 'notebook', number> = {
+    papel: 0,
+    cafe: 0,
+    agua: 0,
+    notebook: 0,
+  };
+  const perfis = ['admin', 'gestor-a', 'consulta-a', 'sem-grupo'];
+  const identidades: Record<string, DadosToken> = Object.fromEntries(
+    perfis.map((perfil) => [
+      perfil,
+      {
+        keycloakId: `mov-e2e-${perfil}-${sufixo}`,
+        username: `mov-e2e-${perfil}-${sufixo}`,
+        nome: `Teste ${perfil}`,
+        email: null,
+        papeis: perfil === 'admin' ? ['admin'] : [],
+      },
+    ]),
+  );
+  type Saldo = { produto: { id: number }; saldo: number };
+  type Pagina = {
+    itens: { id: number; tipo: string; produto: { id: number } }[];
+    total: number;
+    pagina: number;
+    limite: number;
+  };
+
+  const api = () => request(app.getHttpServer());
+  const registrar = (
+    perfil: string,
+    tipo: 'entradas' | 'saidas',
+    estoqueId: number,
+    corpo: object,
+  ) =>
+    api()
+      .post(`/api/estoques/${estoqueId}/movimentacoes/${tipo}`)
+      .auth(perfil, { type: 'bearer' })
+      .send(corpo);
+  const consultar = (perfil: string, caminho: string) =>
+    api().get(caminho).auth(perfil, { type: 'bearer' });
+  const saldo = async (estoqueId: number, produtoId: number) => {
+    const resposta = await consultar(
+      'admin',
+      `/api/estoques/${estoqueId}/saldos/${produtoId}`,
+    ).expect(200);
+    return (resposta.body as Saldo).saldo;
+  };
+
+  beforeAll(async () => {
+    const modulo = await Test.createTestingModule({ imports: [AppModule] })
+      // Somente a validação externa do JWT é substituída. Autenticação,
+      // sincronização de usuários, permissões e PostgreSQL continuam reais.
+      .overrideProvider(TokenService)
+      .useValue({
+        autenticar: (authorization?: string) => {
+          const perfil = authorization?.replace(/^Bearer /, '') ?? '';
+          if (!identidades[perfil]) throw new UnauthorizedException();
+          return Promise.resolve(identidades[perfil]);
+        },
+      })
+      .compile();
+    app = modulo.createNestApplication();
+    configurarApp(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    for (const perfil of perfis) {
+      const resposta = await api()
+        .get('/api/auth/eu')
+        .auth(perfil, { type: 'bearer' })
+        .expect(200);
+      usuarios[perfil] = (resposta.body as { id: number }).id;
+    }
+    for (const rotulo of ['A', 'B']) {
+      const estoque = await prisma.estoque.create({
+        data: { nome: `Movimentações ${rotulo} ${sufixo}` },
+      });
+      estoques.push(estoque.id);
+    }
+    const expediente = await prisma.categoria.create({
+      data: { nome: `Expediente ${sufixo}` },
+    });
+    categorias.push(expediente.id);
+    // A regra da nota fiscal reconhece a categoria pelo nome, então ela não
+    // leva o sufixo. Reaproveita a do banco de desenvolvimento, se existir, e
+    // só a cria (e depois apaga) quando não existe.
+    const aguaExistente = await prisma.categoria.findFirst({
+      where: { nome: { equals: 'Água mineral', mode: 'insensitive' } },
+    });
+    const agua =
+      aguaExistente ??
+      (await prisma.categoria.create({ data: { nome: 'Água mineral' } }));
+    if (!aguaExistente) categorias.push(agua.id);
+    for (const [chave, descricao, categoriaId, tipoControle] of [
+      ['papel', 'Papel A4', expediente.id, 'CONSUMO'],
+      ['cafe', 'Café', expediente.id, 'CONSUMO'],
+      ['agua', 'Galão 20L', agua.id, 'CONSUMO'],
+      ['notebook', 'Notebook', expediente.id, 'PATRIMONIAL'],
+    ] as const) {
+      const criado = await prisma.produto.create({
+        data: {
+          descricao: `${descricao} ${sufixo}`,
+          unidade: 'und',
+          categoriaId,
+          tipoControle,
+        },
+      });
+      produto[chave] = criado.id;
+    }
+    for (const [nivel, membros] of [
+      ['GERENCIAR', ['gestor-a']],
+      ['CONSULTAR', ['consulta-a']],
+    ] as const) {
+      const grupo = await prisma.grupo.create({
+        data: {
+          nome: `Movimentações grupo ${grupos.length} ${sufixo}`,
+          membros: {
+            create: membros.map((perfil) => ({ usuarioId: usuarios[perfil] })),
+          },
+          permissoes: { create: { estoqueId: estoques[0], nivel } },
+        },
+      });
+      grupos.push(grupo.id);
+    }
+  });
+
+  afterAll(async () => {
+    if (prisma) {
+      await prisma.movimentacao.deleteMany({
+        where: { produtoId: { in: Object.values(produto) } },
+      });
+      await prisma.produto.deleteMany({
+        where: { id: { in: Object.values(produto) } },
+      });
+      await prisma.categoria.deleteMany({ where: { id: { in: categorias } } });
+      await prisma.grupo.deleteMany({ where: { id: { in: grupos } } });
+      await prisma.estoque.deleteMany({ where: { id: { in: estoques } } });
+      await prisma.usuario.deleteMany({
+        where: { id: { in: Object.values(usuarios) } },
+      });
+    }
+    await app?.close();
+  });
+
+  it('todas as rotas exigem autenticação', async () => {
+    const base = `/api/estoques/${estoques[0]}`;
+    await api().get(`${base}/movimentacoes`).expect(401);
+    await api().get(`${base}/saldos`).expect(401);
+    await api().get(`${base}/saldos/${produto.papel}`).expect(401);
+    await api()
+      .post(`${base}/movimentacoes/entradas`)
+      .send({ produtoId: produto.papel, quantidade: 1 })
+      .expect(401);
+    await api()
+      .post(`${base}/movimentacoes/saidas`)
+      .send({ produtoId: produto.papel, quantidade: 1 })
+      .expect(401);
+  });
+
+  it('registra entrada e saída, e o saldo é calculado a partir delas', async () => {
+    const entrada = await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.papel,
+      quantidade: 20,
+      observacao: '  Compra  ',
+    }).expect(201);
+    expect(entrada.body).toMatchObject({
+      tipo: 'ENTRADA',
+      quantidade: 20,
+      usuarioId: usuarios['gestor-a'],
+      observacao: 'Compra',
+      produto: { id: produto.papel },
+    });
+    await registrar('gestor-a', 'saidas', estoques[0], {
+      produtoId: produto.papel,
+      quantidade: 8,
+    }).expect(201);
+    expect(await saldo(estoques[0], produto.papel)).toBe(12);
+    // Mesmo produto em outro estoque tem saldo próprio.
+    expect(await saldo(estoques[1], produto.papel)).toBe(0);
+  });
+
+  it('recusa saída maior que o saldo e permite zerar', async () => {
+    await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.cafe,
+      quantidade: 3,
+    }).expect(201);
+    const recusa = await registrar('gestor-a', 'saidas', estoques[0], {
+      produtoId: produto.cafe,
+      quantidade: 4,
+    }).expect(409);
+    expect((recusa.body as { message: string }).message).toBe(
+      'Saldo insuficiente: há 3 und neste estoque.',
+    );
+    await registrar('gestor-a', 'saidas', estoques[0], {
+      produtoId: produto.cafe,
+      quantidade: 3,
+    }).expect(201);
+    expect(await saldo(estoques[0], produto.cafe)).toBe(0);
+  });
+
+  it('saídas simultâneas nunca deixam o saldo negativo', async () => {
+    await registrar('admin', 'entradas', estoques[1], {
+      produtoId: produto.cafe,
+      quantidade: 10,
+    }).expect(201);
+    const respostas = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        registrar('admin', 'saidas', estoques[1], {
+          produtoId: produto.cafe,
+          quantidade: 3,
+        }),
+      ),
+    );
+    const aceitas = respostas.filter((r) => r.status === 201).length;
+    expect(respostas.every((r) => [201, 409].includes(r.status))).toBe(true);
+    expect(aceitas).toBeGreaterThanOrEqual(1);
+    expect(aceitas).toBeLessThanOrEqual(3);
+    expect(await saldo(estoques[1], produto.cafe)).toBe(10 - 3 * aceitas);
+  });
+
+  it('respeita a permissão por estoque', async () => {
+    const corpo = { produtoId: produto.papel, quantidade: 1 };
+    await registrar('consulta-a', 'entradas', estoques[0], corpo).expect(403);
+    await registrar('consulta-a', 'saidas', estoques[0], corpo).expect(403);
+    await registrar('gestor-a', 'entradas', estoques[1], corpo).expect(404);
+    await registrar('sem-grupo', 'entradas', estoques[0], corpo).expect(404);
+
+    await consultar('consulta-a', `/api/estoques/${estoques[0]}/saldos`).expect(
+      200,
+    );
+    await consultar(
+      'consulta-a',
+      `/api/estoques/${estoques[0]}/movimentacoes`,
+    ).expect(200);
+    await consultar('consulta-a', `/api/estoques/${estoques[1]}/saldos`).expect(
+      404,
+    );
+    await consultar(
+      'sem-grupo',
+      `/api/estoques/${estoques[0]}/movimentacoes`,
+    ).expect(404);
+    await consultar('admin', '/api/estoques/2147483647/saldos').expect(404);
+  });
+
+  it('exige nota fiscal e fornecedor na categoria Água mineral', async () => {
+    await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.agua,
+      quantidade: 10,
+      notaFiscal: '123',
+    }).expect(400);
+    await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.agua,
+      quantidade: 10,
+      notaFiscal: '123',
+      fornecedor: 'Distribuidora',
+    }).expect(201);
+    // A saída de água não pede nota.
+    await registrar('gestor-a', 'saidas', estoques[0], {
+      produtoId: produto.agua,
+      quantidade: 2,
+    }).expect(201);
+  });
+
+  it('recusa produto patrimonial, dados inválidos e data no futuro', async () => {
+    await registrar('admin', 'entradas', estoques[0], {
+      produtoId: produto.notebook,
+      quantidade: 1,
+    }).expect(400);
+    await consultar(
+      'admin',
+      `/api/estoques/${estoques[0]}/saldos/${produto.notebook}`,
+    ).expect(400);
+    for (const corpo of [
+      { produtoId: produto.papel, quantidade: 0 },
+      { produtoId: produto.papel, quantidade: 1.5 },
+      { produtoId: produto.papel, quantidade: '1' },
+      { produtoId: produto.papel, quantidade: 1, extra: true },
+      { produtoId: produto.papel, quantidade: 1, dataHora: 'ontem' },
+      // Nota fiscal não faz parte da saída.
+      { produtoId: produto.papel, quantidade: 1, notaFiscal: '1' },
+    ]) {
+      await registrar('admin', 'saidas', estoques[0], corpo).expect(400);
+    }
+    await registrar('admin', 'entradas', estoques[0], {
+      produtoId: produto.papel,
+      quantidade: 1,
+      dataHora: new Date(Date.now() + 3_600_000).toISOString(),
+    }).expect(400);
+    await registrar('admin', 'entradas', estoques[0], {
+      produtoId: 2147483647,
+      quantidade: 1,
+    }).expect(404);
+  });
+
+  it('lista saldos e histórico, incluindo transferências recebidas', async () => {
+    // Transferência ainda não tem rota: é gravada direto para conferir o saldo.
+    await prisma.movimentacao.create({
+      data: {
+        tipo: 'TRANSFERENCIA',
+        produtoId: produto.papel,
+        estoqueId: estoques[0],
+        estoqueDestinoId: estoques[1],
+        quantidade: 5,
+        usuarioId: usuarios.admin,
+        dataHora: new Date('2026-09-15T12:00:00-03:00'),
+      },
+    });
+    expect(await saldo(estoques[0], produto.papel)).toBe(7);
+    expect(await saldo(estoques[1], produto.papel)).toBe(5);
+
+    const saldos = await consultar(
+      'consulta-a',
+      `/api/estoques/${estoques[0]}/saldos?busca=${sufixo}`,
+    ).expect(200);
+    expect(
+      (saldos.body as Saldo[]).map((s) => [s.produto.id, s.saldo]),
+    ).toEqual([
+      [produto.cafe, 0],
+      [produto.agua, 8],
+      [produto.papel, 7],
+    ]);
+
+    const recebidas = await consultar(
+      'admin',
+      `/api/estoques/${estoques[1]}/movimentacoes?produtoId=${produto.papel}`,
+    ).expect(200);
+    expect((recebidas.body as Pagina).itens).toEqual([
+      expect.objectContaining({ tipo: 'TRANSFERENCIA' }),
+    ]);
+
+    const setembro = await consultar(
+      'admin',
+      `/api/estoques/${estoques[0]}/movimentacoes?de=2026-09-15&ate=2026-09-15`,
+    ).expect(200);
+    expect((setembro.body as Pagina).total).toBe(1);
+
+    const pagina = await consultar(
+      'admin',
+      `/api/estoques/${estoques[0]}/movimentacoes?tipo=ENTRADA&limite=2&pagina=1`,
+    ).expect(200);
+    expect(pagina.body).toMatchObject({ total: 3, pagina: 1, limite: 2 });
+    expect((pagina.body as Pagina).itens).toHaveLength(2);
+
+    for (const consulta of [
+      'de=15/09/2026',
+      'de=2026-02-30',
+      'de=2026-09-16&ate=2026-09-15',
+      'limite=201',
+      'tipo=QUALQUER',
+    ]) {
+      await consultar(
+        'admin',
+        `/api/estoques/${estoques[0]}/movimentacoes?${consulta}`,
+      ).expect(400);
+    }
+  });
+});

@@ -1,15 +1,17 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { UsuarioAtual } from '../auth/usuario-atual.decorator';
+import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
 import { ParametrosMovimentacaoDto } from './dto/parametros-movimentacao.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSaidaDto } from './dto/registrar-saida.dto';
@@ -29,6 +31,24 @@ import { MovimentacoesService } from './movimentacoes.service';
 @Controller('estoques/:estoqueId/movimentacoes')
 export class MovimentacoesController {
   constructor(private readonly movimentacoes: MovimentacoesService) {}
+
+  @Get()
+  @ApiOperation({
+    summary:
+      'Lista as movimentações do estoque, incluindo transferências recebidas, da mais recente para a mais antiga',
+  })
+  @ApiOkResponse({ description: 'Página de movimentações e total filtrado' })
+  listar(
+    @Param() parametros: ParametrosMovimentacaoDto,
+    @Query() filtros: ListarMovimentacoesDto,
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+  ) {
+    return this.movimentacoes.listarMovimentacoes(
+      parametros.estoqueId,
+      filtros,
+      usuario,
+    );
+  }
 
   @Post('entradas')
   @ApiOperation({

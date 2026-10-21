@@ -13,12 +13,13 @@ import { MovimentacoesService } from './movimentacoes.service';
 describe('MovimentacoesService', () => {
   let prisma: {
     $transaction: jest.Mock;
-    estoque: { findUnique: jest.Mock };
-    produto: { findUnique: jest.Mock };
+    estoque: { findUnique: jest.Mock; count: jest.Mock };
+    produto: { findUnique: jest.Mock; findMany: jest.Mock };
     movimentacao: {
       groupBy: jest.Mock;
-      aggregate: jest.Mock;
       create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
     };
   };
   let verificar: jest.Mock;
@@ -39,23 +40,43 @@ describe('MovimentacoesService', () => {
     categoria: { nome: 'Expediente' },
   };
 
+  type Grupo = { produtoId: number; tipo?: string; quantidade: number };
+  // Responde às duas consultas agrupadas do saldo: por produto e tipo no
+  // estoque de origem, e por produto nas transferências recebidas.
+  function simular(porTipo: Grupo[], recebidas: Grupo[] = []) {
+    prisma.movimentacao.groupBy.mockImplementation(({ by }: { by: string[] }) =>
+      (by.includes('tipo') ? porTipo : recebidas).map(
+        ({ quantidade, ...chave }) => ({ ...chave, _sum: { quantidade } }),
+      ),
+    );
+  }
+
   beforeEach(() => {
     prisma = {
       $transaction: jest.fn(),
-      estoque: { findUnique: jest.fn().mockResolvedValue({ ativo: true }) },
-      produto: { findUnique: jest.fn().mockResolvedValue(papelA4) },
+      estoque: {
+        findUnique: jest.fn().mockResolvedValue({ ativo: true }),
+        count: jest.fn().mockResolvedValue(1),
+      },
+      produto: {
+        findUnique: jest.fn().mockResolvedValue(papelA4),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       movimentacao: {
         groupBy: jest.fn().mockResolvedValue([]),
-        aggregate: jest.fn().mockResolvedValue({ _sum: { quantidade: null } }),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockImplementation(({ data }: { data: object }) => ({
           id: 1,
           ...data,
         })),
       },
     };
-    // A transação recebe o próprio mock como cliente.
-    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) =>
-      fn(prisma),
+    // Transação interativa recebe o próprio mock como cliente; a forma em
+    // lista só aguarda as consultas.
+    prisma.$transaction.mockImplementation(
+      (arg: ((t: unknown) => unknown) | Promise<unknown>[]) =>
+        Array.isArray(arg) ? Promise.all(arg) : arg(prisma),
     );
     verificar = jest.fn().mockResolvedValue(undefined);
     service = new MovimentacoesService(
@@ -66,16 +87,16 @@ describe('MovimentacoesService', () => {
 
   describe('calcularSaldo', () => {
     it('soma entradas, ajustes e transferências recebidas e subtrai saídas, baixas e enviadas', async () => {
-      prisma.movimentacao.groupBy.mockResolvedValue([
-        { tipo: 'ENTRADA', _sum: { quantidade: 50 } },
-        { tipo: 'SAIDA', _sum: { quantidade: 12 } },
-        { tipo: 'AJUSTE_CONTAGEM', _sum: { quantidade: -3 } },
-        { tipo: 'BAIXA', _sum: { quantidade: 1 } },
-        { tipo: 'TRANSFERENCIA', _sum: { quantidade: 4 } },
-      ]);
-      prisma.movimentacao.aggregate.mockResolvedValue({
-        _sum: { quantidade: 10 },
-      });
+      simular(
+        [
+          { produtoId: 3, tipo: 'ENTRADA', quantidade: 50 },
+          { produtoId: 3, tipo: 'SAIDA', quantidade: 12 },
+          { produtoId: 3, tipo: 'AJUSTE_CONTAGEM', quantidade: -3 },
+          { produtoId: 3, tipo: 'BAIXA', quantidade: 1 },
+          { produtoId: 3, tipo: 'TRANSFERENCIA', quantidade: 4 },
+        ],
+        [{ produtoId: 3, quantidade: 10 }],
+      );
       await expect(
         service.calcularSaldo(
           prisma as unknown as Prisma.TransactionClient,
@@ -86,7 +107,7 @@ describe('MovimentacoesService', () => {
       expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({ where: { produtoId: 3, estoqueId: 2 } }),
       );
-      expect(prisma.movimentacao.aggregate).toHaveBeenCalledWith(
+      expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             produtoId: 3,
@@ -196,18 +217,14 @@ describe('MovimentacoesService', () => {
 
   describe('registrarSaida', () => {
     it('grava a saída quando há saldo, inclusive zerando o estoque', async () => {
-      prisma.movimentacao.groupBy.mockResolvedValue([
-        { tipo: 'ENTRADA', _sum: { quantidade: 5 } },
-      ]);
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 5 }]);
       await expect(
         service.registrarSaida(2, { produtoId: 3, quantidade: 5 }, usuario),
       ).resolves.toMatchObject({ tipo: 'SAIDA', quantidade: 5 });
     });
 
     it('recusa saída maior que o saldo, sem gravar', async () => {
-      prisma.movimentacao.groupBy.mockResolvedValue([
-        { tipo: 'ENTRADA', _sum: { quantidade: 5 } },
-      ]);
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 5 }]);
       await expect(
         service.registrarSaida(2, { produtoId: 3, quantidade: 6 }, usuario),
       ).rejects.toThrow('Saldo insuficiente: há 5 resma neste estoque.');
@@ -215,9 +232,7 @@ describe('MovimentacoesService', () => {
     });
 
     it('não grava nota fiscal nem fornecedor na saída', async () => {
-      prisma.movimentacao.groupBy.mockResolvedValue([
-        { tipo: 'ENTRADA', _sum: { quantidade: 5 } },
-      ]);
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 5 }]);
       await service.registrarSaida(2, { produtoId: 3, quantidade: 1 }, usuario);
       const [{ data }] = prisma.movimentacao.create.mock.calls[0] as [
         { data: object },
@@ -297,6 +312,165 @@ describe('MovimentacoesService', () => {
         service.registrarEntrada(2, { produtoId: 3, quantidade: 1 }, usuario),
       ).rejects.toThrow(new BadRequestException(mensagem));
       expect(prisma.movimentacao.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listarSaldos', () => {
+    it('calcula vários produtos de uma vez e inclui os que zeraram', async () => {
+      simular(
+        [
+          { produtoId: 3, tipo: 'ENTRADA', quantidade: 10 },
+          { produtoId: 3, tipo: 'SAIDA', quantidade: 4 },
+          { produtoId: 5, tipo: 'ENTRADA', quantidade: 2 },
+          { produtoId: 5, tipo: 'SAIDA', quantidade: 2 },
+        ],
+        [{ produtoId: 8, quantidade: 7 }],
+      );
+      prisma.produto.findMany.mockResolvedValue([
+        { id: 5, descricao: 'Café' },
+        { id: 8, descricao: 'Copo' },
+        { id: 3, descricao: 'Papel A4' },
+      ]);
+      await expect(service.listarSaldos(2, {}, usuario)).resolves.toEqual([
+        { produto: { id: 5, descricao: 'Café' }, saldo: 0 },
+        { produto: { id: 8, descricao: 'Copo' }, saldo: 7 },
+        { produto: { id: 3, descricao: 'Papel A4' }, saldo: 6 },
+      ]);
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'CONSULTAR');
+      expect(prisma.movimentacao.groupBy).toHaveBeenCalledTimes(2);
+      expect(prisma.produto.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: { in: [8, 3, 5] } } }),
+      );
+    });
+
+    it('filtra só produtos de consumo, por categoria e busca', async () => {
+      await service.listarSaldos(
+        2,
+        { categoriaId: 4, busca: ' papel ' },
+        usuario,
+      );
+      expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            estoqueId: 2,
+            produto: {
+              tipoControle: 'CONSUMO',
+              categoriaId: 4,
+              OR: [
+                { descricao: { contains: 'papel', mode: 'insensitive' } },
+                { codigo: { contains: 'papel', mode: 'insensitive' } },
+              ],
+            },
+          },
+        }),
+      );
+    });
+
+    it('responde 404 para estoque inexistente antes de checar permissão', async () => {
+      prisma.estoque.count.mockResolvedValue(0);
+      await expect(service.listarSaldos(2, {}, usuario)).rejects.toThrow(
+        new NotFoundException('Estoque não encontrado.'),
+      );
+      expect(verificar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('buscarSaldo', () => {
+    it('devolve zero para produto nunca movimentado no estoque', async () => {
+      await expect(service.buscarSaldo(2, 3, usuario)).resolves.toEqual({
+        produto: {
+          id: 3,
+          ativo: true,
+          unidade: 'resma',
+          categoria: { nome: 'Expediente' },
+        },
+        saldo: 0,
+      });
+    });
+
+    it('recusa produto patrimonial e responde 404 para produto inexistente', async () => {
+      prisma.produto.findUnique.mockResolvedValueOnce({
+        ...papelA4,
+        tipoControle: 'PATRIMONIAL',
+      });
+      await expect(service.buscarSaldo(2, 3, usuario)).rejects.toThrow(
+        BadRequestException,
+      );
+      prisma.produto.findUnique.mockResolvedValueOnce(null);
+      await expect(service.buscarSaldo(2, 3, usuario)).rejects.toThrow(
+        new NotFoundException('Produto não encontrado.'),
+      );
+    });
+  });
+
+  describe('listarMovimentacoes', () => {
+    function filtroUsado() {
+      const [{ where }] = prisma.movimentacao.count.mock.calls[0] as [
+        { where: Prisma.MovimentacaoWhereInput },
+      ];
+      return where;
+    }
+
+    it('inclui transferências recebidas e pagina com padrão de 50', async () => {
+      prisma.movimentacao.count.mockResolvedValue(120);
+      await expect(
+        service.listarMovimentacoes(2, {}, usuario),
+      ).resolves.toEqual({ itens: [], total: 120, pagina: 1, limite: 50 });
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'CONSULTAR');
+      expect(filtroUsado().OR).toEqual([
+        { estoqueId: 2 },
+        { estoqueDestinoId: 2 },
+      ]);
+      expect(prisma.movimentacao.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 0,
+          take: 50,
+          orderBy: [{ dataHora: 'desc' }, { id: 'desc' }],
+        }),
+      );
+    });
+
+    it('aplica tipo, produto e página informados', async () => {
+      await service.listarMovimentacoes(
+        2,
+        { tipo: 'SAIDA', produtoId: 3, pagina: 3, limite: 20 },
+        usuario,
+      );
+      expect(filtroUsado()).toMatchObject({ tipo: 'SAIDA', produtoId: 3 });
+      expect(prisma.movimentacao.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 40, take: 20 }),
+      );
+    });
+
+    it('trata o período como dias inteiros em Recife, com fim inclusivo', async () => {
+      await service.listarMovimentacoes(
+        2,
+        { de: '2026-10-01', ate: '2026-10-31' },
+        usuario,
+      );
+      expect(filtroUsado().dataHora).toEqual({
+        gte: new Date('2026-10-01T03:00:00Z'),
+        lt: new Date('2026-11-01T03:00:00Z'),
+      });
+    });
+
+    it('aceita um único dia e recusa início depois do fim', async () => {
+      await service.listarMovimentacoes(
+        2,
+        { de: '2026-10-21', ate: '2026-10-21' },
+        usuario,
+      );
+      expect(filtroUsado().dataHora).toEqual({
+        gte: new Date('2026-10-21T03:00:00Z'),
+        lt: new Date('2026-10-22T03:00:00Z'),
+      });
+      await expect(
+        service.listarMovimentacoes(
+          2,
+          { de: '2026-10-22', ate: '2026-10-21' },
+          usuario,
+        ),
+      ).rejects.toThrow('A data inicial não pode ser depois da data final.');
     });
   });
 });
