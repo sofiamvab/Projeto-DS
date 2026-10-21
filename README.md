@@ -25,9 +25,9 @@ CRUD de estoques, categorias e produtos e configuração de mínimo por produto
 e estoque, com testes e documentação no Swagger. Contratos e regras de acesso
 estão em [`backend/README.md`](backend/README.md).
 
-O `frontend/` ainda não foi criado; as telas da Frente 2 dependem da base React
-da Frente 5. Bens patrimoniais, movimentações, cálculo de saldo e alertas fazem
-parte das próximas sprints. Escopo e divisão da equipe estão em
+O `frontend/` tem a base React da Frente 5, com login e menu por perfil. As telas
+da Frente 2 ainda estão em construção. Bens patrimoniais, movimentações, cálculo
+de saldo e alertas fazem parte das próximas sprints. Escopo e divisão da equipe estão em
 [`docs/ESCOPO.md`](docs/ESCOPO.md).
 
 ## Fluxo mínimo previsto
@@ -82,11 +82,21 @@ npm run start:dev
 ```
 
 A API usa o prefixo `/api`; o Swagger fica em `http://localhost:3000/api/docs`
-e o healthcheck em `http://localhost:3000/api/health`.
+e o healthcheck em `http://localhost:3000/api/health`. Banco, variáveis e login:
+[`backend/README.md`](backend/README.md).
 
 ### Front-end — React com Vite
 
-Ainda não criado (Frente 5, ver seção 9 do [`docs/ESCOPO.md`](docs/ESCOPO.md)).
+Em outro terminal, a partir da raiz do repositório:
+
+```bash
+cd frontend
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+Abra `http://localhost:5173`. Login e variáveis: [`frontend/README.md`](frontend/README.md).
 
 ### Autenticação
 

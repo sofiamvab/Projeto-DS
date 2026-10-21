@@ -64,11 +64,25 @@ lockfile, variáveis de ambiente ou configuração da CI nesta revisão.
 
 ## Limites e integração
 
-As telas dependem da base React da Frente 5 e não foram implementadas. Não
+As telas da Frente 2 não foram implementadas nesta revisão. A base React da
+Frente 5 foi incorporada posteriormente na atualização do PR descrita abaixo. Não
 foram antecipados endpoints de bens, movimentações, saldo, alertas ou empréstimos.
 Keycloak/LDAP institucional não foi exercitado nesta revisão do backend.
 
-A API do GitHub retornou 403 ao consultar o repositório; não foi possível abrir
+Na revisão inicial, a API do GitHub retornou 403 ao consultar o repositório; não foi possível abrir
 PR nem confirmar CI remota ou revisão cruzada. O fluxo de integração definido
 no [CONTRIBUTING](../CONTRIBUTING.md) exige PR, CI e revisão de outra frente.
 Os resultados acima são verificações locais e não registram essas aprovações.
+
+## Atualização do PR #12
+
+Após a abertura do PR pelo solicitante, a `main` avançou para `a15bd12`, com
+a base React da Frente 5 e o resumo de permissões do usuário. Essa versão
+foi mesclada na branch `feat/estoque-minimo`; o conflito no `README.md` foi
+resolvido preservando a documentação das duas entregas. O README agora informa
+que a base React existe e mantém as instruções de frontend, banco e Swagger.
+
+A validação local da combinação passou: 107 testes unitários e 61 de integração
+no backend, 5 testes no frontend, lint e build em ambos. A instalação do frontend
+usou `npm ci`, sem alteração do lockfile. A resolução é enviada à branch do PR;
+a aprovação, a CI do GitHub e o merge remoto continuam no fluxo do PR.
