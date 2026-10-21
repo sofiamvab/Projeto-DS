@@ -15,8 +15,10 @@ import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
 import { ListarSaldosDto } from './dto/listar-saldos.dto';
+import { RegistrarContagemDto } from './dto/registrar-contagem.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSaidaDto } from './dto/registrar-saida.dto';
+import { RegistrarTransferenciaDto } from './dto/registrar-transferencia.dto';
 
 // Efeito de cada tipo no saldo do estoque de origem (ESCOPO 5.2). No ajuste,
 // `quantidade` já é a diferença com sinal. A transferência recebida entra à
@@ -66,6 +68,79 @@ export class MovimentacoesService {
     usuario: UsuarioAutenticado,
   ) {
     return this.registrar(TipoMovimentacao.SAIDA, estoqueId, dto, usuario);
+  }
+
+  // Conferência física (RF13): grava o que foi contado e a diferença para o
+  // saldo atual. Sem data informada, porque a diferença só vale para agora.
+  async registrarContagem(
+    estoqueId: number,
+    dto: RegistrarContagemDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.permissoes.verificar(
+      usuario,
+      estoqueId,
+      NivelPermissao.GERENCIAR,
+    );
+    return this.emTransacao(async (transacao) => {
+      await this.validarEstoque(transacao, estoqueId);
+      const produto = await this.validarProduto(transacao, dto.produtoId);
+      const saldo = await this.calcularSaldo(transacao, produto.id, estoqueId);
+      return transacao.movimentacao.create({
+        data: {
+          tipo: TipoMovimentacao.AJUSTE_CONTAGEM,
+          produtoId: produto.id,
+          estoqueId,
+          quantidade: dto.quantidadeContada - saldo,
+          quantidadeContada: dto.quantidadeContada,
+          usuarioId: usuario.id,
+          observacao: dto.observacao || null,
+        },
+        include: { produto: { select: PRODUTO_RESUMO } },
+      });
+    });
+  }
+
+  // Uma única movimentação: sai da origem (estoque da URL) e entra no destino.
+  // A permissão é exigida só na origem (ESCOPO 5.3).
+  async registrarTransferencia(
+    estoqueId: number,
+    dto: RegistrarTransferenciaDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.permissoes.verificar(
+      usuario,
+      estoqueId,
+      NivelPermissao.GERENCIAR,
+    );
+    if (dto.estoqueDestinoId === estoqueId) {
+      throw new BadRequestException(
+        'O estoque de destino deve ser diferente do de origem.',
+      );
+    }
+    const dataHora = validarDataHora(dto.dataHora);
+    return this.emTransacao(async (transacao) => {
+      await this.validarEstoque(transacao, estoqueId);
+      await this.validarEstoque(transacao, dto.estoqueDestinoId, 'de destino');
+      const produto = await this.validarProduto(transacao, dto.produtoId);
+      await this.garantirSaldo(transacao, produto, estoqueId, dto.quantidade);
+      return transacao.movimentacao.create({
+        data: {
+          tipo: TipoMovimentacao.TRANSFERENCIA,
+          produtoId: produto.id,
+          estoqueId,
+          estoqueDestinoId: dto.estoqueDestinoId,
+          quantidade: dto.quantidade,
+          dataHora,
+          usuarioId: usuario.id,
+          observacao: dto.observacao || null,
+        },
+        include: {
+          produto: { select: PRODUTO_RESUMO },
+          estoqueDestino: { select: ESTOQUE_RESUMO },
+        },
+      });
+    });
   }
 
   async listarSaldos(
@@ -249,85 +324,48 @@ export class MovimentacoesService {
       estoqueId,
       NivelPermissao.GERENCIAR,
     );
-    const dataHora = dto.dataHora ? new Date(dto.dataHora) : new Date();
-    if (dataHora.getTime() > Date.now()) {
-      throw new BadRequestException(
-        'A data da movimentação não pode ser no futuro.',
-      );
-    }
-
-    try {
-      // Serializable: duas saídas simultâneas não podem ler o mesmo saldo e
-      // deixá-lo negativo; uma delas falha com P2034.
-      return await this.prisma.$transaction(
-        async (transacao) => {
-          const estoque = await transacao.estoque.findUnique({
-            where: { id: estoqueId },
-            select: { ativo: true },
-          });
-          if (!estoque) throw new NotFoundException('Estoque não encontrado.');
-          if (!estoque.ativo) {
-            throw new BadRequestException(
-              'Estoque desativado não recebe movimentações.',
-            );
-          }
-
-          const produto = await transacao.produto.findUnique({
-            where: { id: dto.produtoId },
-            include: { categoria: { select: { nome: true } } },
-          });
-          if (!produto) throw new NotFoundException('Produto não encontrado.');
-          if (!produto.ativo) {
-            throw new BadRequestException(
-              'Produto desativado não pode ser movimentado.',
-            );
-          }
-          if (produto.tipoControle !== TipoControle.CONSUMO) {
-            throw new BadRequestException(
-              'Produto patrimonial é movimentado pelos bens, não por quantidade.',
-            );
-          }
-
-          if (
-            tipo === TipoMovimentacao.ENTRADA &&
-            ehAguaMineral(produto.categoria.nome) &&
-            (!dto.notaFiscal || !dto.fornecedor)
-          ) {
-            throw new BadRequestException(
-              'Nota fiscal e fornecedor são obrigatórios na categoria Água mineral.',
-            );
-          }
-
-          if (tipo === TipoMovimentacao.SAIDA) {
-            const saldo = await this.calcularSaldo(
-              transacao,
-              produto.id,
-              estoqueId,
-            );
-            if (dto.quantidade > saldo) {
-              throw new ConflictException(
-                `Saldo insuficiente: há ${saldo} ${produto.unidade} neste estoque.`,
-              );
-            }
-          }
-
-          return transacao.movimentacao.create({
-            data: {
-              tipo,
-              produtoId: produto.id,
-              estoqueId,
-              quantidade: dto.quantidade,
-              dataHora,
-              usuarioId: usuario.id,
-              observacao: dto.observacao || null,
-              notaFiscal: dto.notaFiscal || null,
-              fornecedor: dto.fornecedor || null,
-            },
-            include: { produto: { select: PRODUTO_RESUMO } },
-          });
+    const dataHora = validarDataHora(dto.dataHora);
+    return this.emTransacao(async (transacao) => {
+      await this.validarEstoque(transacao, estoqueId);
+      const produto = await this.validarProduto(transacao, dto.produtoId);
+      if (
+        tipo === TipoMovimentacao.ENTRADA &&
+        ehAguaMineral(produto.categoria.nome) &&
+        (!dto.notaFiscal || !dto.fornecedor)
+      ) {
+        throw new BadRequestException(
+          'Nota fiscal e fornecedor são obrigatórios na categoria Água mineral.',
+        );
+      }
+      if (tipo === TipoMovimentacao.SAIDA) {
+        await this.garantirSaldo(transacao, produto, estoqueId, dto.quantidade);
+      }
+      return transacao.movimentacao.create({
+        data: {
+          tipo,
+          produtoId: produto.id,
+          estoqueId,
+          quantidade: dto.quantidade,
+          dataHora,
+          usuarioId: usuario.id,
+          observacao: dto.observacao || null,
+          notaFiscal: dto.notaFiscal || null,
+          fornecedor: dto.fornecedor || null,
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+        include: { produto: { select: PRODUTO_RESUMO } },
+      });
+    });
+  }
+
+  // Serializable: duas operações simultâneas não podem ler o mesmo saldo e
+  // deixá-lo negativo; uma delas falha com P2034 e vira 409.
+  private async emTransacao<T>(
+    operacao: (transacao: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.prisma.$transaction(operacao, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
     } catch (erro) {
       if (
         erro instanceof Prisma.PrismaClientKnownRequestError &&
@@ -340,6 +378,70 @@ export class MovimentacoesService {
       throw erro;
     }
   }
+
+  private async validarEstoque(
+    transacao: Prisma.TransactionClient,
+    estoqueId: number,
+    papel = '',
+  ) {
+    const nome = papel ? `Estoque ${papel}` : 'Estoque';
+    const estoque = await transacao.estoque.findUnique({
+      where: { id: estoqueId },
+      select: { ativo: true },
+    });
+    if (!estoque) throw new NotFoundException(`${nome} não encontrado.`);
+    if (!estoque.ativo) {
+      throw new BadRequestException(
+        `${nome} desativado não recebe movimentações.`,
+      );
+    }
+  }
+
+  private async validarProduto(
+    transacao: Prisma.TransactionClient,
+    produtoId: number,
+  ) {
+    const produto = await transacao.produto.findUnique({
+      where: { id: produtoId },
+      include: { categoria: { select: { nome: true } } },
+    });
+    if (!produto) throw new NotFoundException('Produto não encontrado.');
+    if (!produto.ativo) {
+      throw new BadRequestException(
+        'Produto desativado não pode ser movimentado.',
+      );
+    }
+    if (produto.tipoControle !== TipoControle.CONSUMO) {
+      throw new BadRequestException(
+        'Produto patrimonial é movimentado pelos bens, não por quantidade.',
+      );
+    }
+    return produto;
+  }
+
+  private async garantirSaldo(
+    transacao: Prisma.TransactionClient,
+    produto: { id: number; unidade: string },
+    estoqueId: number,
+    quantidade: number,
+  ) {
+    const saldo = await this.calcularSaldo(transacao, produto.id, estoqueId);
+    if (quantidade > saldo) {
+      throw new ConflictException(
+        `Saldo insuficiente: há ${saldo} ${produto.unidade} neste estoque.`,
+      );
+    }
+  }
+}
+
+function validarDataHora(dataHora?: string) {
+  const data = dataHora ? new Date(dataHora) : new Date();
+  if (data.getTime() > Date.now()) {
+    throw new BadRequestException(
+      'A data da movimentação não pode ser no futuro.',
+    );
+  }
+  return data;
 }
 
 function ehAguaMineral(nomeCategoria: string) {

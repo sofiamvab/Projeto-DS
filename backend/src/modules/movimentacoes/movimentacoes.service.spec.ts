@@ -473,4 +473,135 @@ describe('MovimentacoesService', () => {
       ).rejects.toThrow('A data inicial não pode ser depois da data final.');
     });
   });
+
+  describe('registrarContagem', () => {
+    it.each([
+      ['falta', 18, -2],
+      ['sobra', 23, 3],
+      ['sem diferença', 20, 0],
+    ])(
+      'grava a contagem com %s como diferença para o saldo',
+      async (_caso, contada, diferenca) => {
+        simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 20 }]);
+        await expect(
+          service.registrarContagem(
+            2,
+            { produtoId: 3, quantidadeContada: contada },
+            usuario,
+          ),
+        ).resolves.toMatchObject({
+          tipo: 'AJUSTE_CONTAGEM',
+          quantidadeContada: contada,
+          quantidade: diferenca,
+          usuarioId: 7,
+        });
+      },
+    );
+
+    it('não aceita data: grava no momento do registro', async () => {
+      await service.registrarContagem(
+        2,
+        { produtoId: 3, quantidadeContada: 0 },
+        usuario,
+      );
+      const [{ data }] = prisma.movimentacao.create.mock.calls[0] as [
+        { data: object },
+      ];
+      expect(data).not.toHaveProperty('dataHora');
+    });
+
+    it('exige GERENCIAR e produto de consumo', async () => {
+      prisma.produto.findUnique.mockResolvedValue({
+        ...papelA4,
+        tipoControle: 'PATRIMONIAL',
+      });
+      await expect(
+        service.registrarContagem(
+          2,
+          { produtoId: 3, quantidadeContada: 1 },
+          usuario,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'GERENCIAR');
+    });
+  });
+
+  describe('registrarTransferencia', () => {
+    it('grava uma única movimentação da origem para o destino', async () => {
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 10 }]);
+      await expect(
+        service.registrarTransferencia(
+          2,
+          { produtoId: 3, estoqueDestinoId: 4, quantidade: 10 },
+          usuario,
+        ),
+      ).resolves.toMatchObject({
+        tipo: 'TRANSFERENCIA',
+        estoqueId: 2,
+        estoqueDestinoId: 4,
+        quantidade: 10,
+      });
+      expect(prisma.movimentacao.create).toHaveBeenCalledTimes(1);
+      // Permissão só na origem; o destino só precisa existir e estar ativo.
+      expect(verificar).toHaveBeenCalledTimes(1);
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'GERENCIAR');
+      expect(prisma.estoque.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 4 } }),
+      );
+    });
+
+    it('recusa saldo insuficiente na origem', async () => {
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 2 }]);
+      await expect(
+        service.registrarTransferencia(
+          2,
+          { produtoId: 3, estoqueDestinoId: 4, quantidade: 3 },
+          usuario,
+        ),
+      ).rejects.toThrow('Saldo insuficiente: há 2 resma neste estoque.');
+      expect(prisma.movimentacao.create).not.toHaveBeenCalled();
+    });
+
+    it('recusa destino igual à origem sem abrir a transação', async () => {
+      await expect(
+        service.registrarTransferencia(
+          2,
+          { produtoId: 3, estoqueDestinoId: 2, quantidade: 1 },
+          usuario,
+        ),
+      ).rejects.toThrow(
+        'O estoque de destino deve ser diferente do de origem.',
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('identifica o destino inexistente ou desativado', async () => {
+      prisma.estoque.findUnique
+        .mockResolvedValueOnce({ ativo: true })
+        .mockResolvedValueOnce(null);
+      await expect(
+        service.registrarTransferencia(
+          2,
+          { produtoId: 3, estoqueDestinoId: 4, quantidade: 1 },
+          usuario,
+        ),
+      ).rejects.toThrow(
+        new NotFoundException('Estoque de destino não encontrado.'),
+      );
+      prisma.estoque.findUnique
+        .mockResolvedValueOnce({ ativo: true })
+        .mockResolvedValueOnce({ ativo: false });
+      await expect(
+        service.registrarTransferencia(
+          2,
+          { produtoId: 3, estoqueDestinoId: 4, quantidade: 1 },
+          usuario,
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Estoque de destino desativado não recebe movimentações.',
+        ),
+      );
+    });
+  });
 });

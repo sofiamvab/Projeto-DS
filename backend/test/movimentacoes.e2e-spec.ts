@@ -17,10 +17,14 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   const grupos: number[] = [];
   const usuarios: Record<string, number> = {};
   // Produtos de consumo comuns, de água mineral e um patrimonial.
-  const produto: Record<'papel' | 'cafe' | 'agua' | 'notebook', number> = {
+  const produto: Record<
+    'papel' | 'cafe' | 'agua' | 'clips' | 'notebook',
+    number
+  > = {
     papel: 0,
     cafe: 0,
     agua: 0,
+    clips: 0,
     notebook: 0,
   };
   const perfis = ['admin', 'gestor-a', 'consulta-a', 'sem-grupo'];
@@ -47,7 +51,7 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   const api = () => request(app.getHttpServer());
   const registrar = (
     perfil: string,
-    tipo: 'entradas' | 'saidas',
+    tipo: 'entradas' | 'saidas' | 'contagens' | 'transferencias',
     estoqueId: number,
     corpo: object,
   ) =>
@@ -113,6 +117,7 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
       ['papel', 'Papel A4', expediente.id, 'CONSUMO'],
       ['cafe', 'Café', expediente.id, 'CONSUMO'],
       ['agua', 'Galão 20L', agua.id, 'CONSUMO'],
+      ['clips', 'Clips', expediente.id, 'CONSUMO'],
       ['notebook', 'Notebook', expediente.id, 'PATRIMONIAL'],
     ] as const) {
       const criado = await prisma.produto.create({
@@ -311,18 +316,12 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   });
 
   it('lista saldos e histórico, incluindo transferências recebidas', async () => {
-    // Transferência ainda não tem rota: é gravada direto para conferir o saldo.
-    await prisma.movimentacao.create({
-      data: {
-        tipo: 'TRANSFERENCIA',
-        produtoId: produto.papel,
-        estoqueId: estoques[0],
-        estoqueDestinoId: estoques[1],
-        quantidade: 5,
-        usuarioId: usuarios.admin,
-        dataHora: new Date('2026-09-15T12:00:00-03:00'),
-      },
-    });
+    await registrar('admin', 'transferencias', estoques[0], {
+      produtoId: produto.papel,
+      estoqueDestinoId: estoques[1],
+      quantidade: 5,
+      dataHora: '2026-09-15T12:00:00-03:00',
+    }).expect(201);
     expect(await saldo(estoques[0], produto.papel)).toBe(7);
     expect(await saldo(estoques[1], produto.papel)).toBe(5);
 
@@ -370,6 +369,148 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
         'admin',
         `/api/estoques/${estoques[0]}/movimentacoes?${consulta}`,
       ).expect(400);
+    }
+  });
+
+  it('contagem grava o contado e a diferença, e o saldo passa a ser o contado', async () => {
+    await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.clips,
+      quantidade: 20,
+    }).expect(201);
+    const falta = await registrar('gestor-a', 'contagens', estoques[0], {
+      produtoId: produto.clips,
+      quantidadeContada: 17,
+      observacao: 'Conferência mensal',
+    }).expect(201);
+    expect(falta.body).toMatchObject({
+      tipo: 'AJUSTE_CONTAGEM',
+      quantidade: -3,
+      quantidadeContada: 17,
+      usuarioId: usuarios['gestor-a'],
+    });
+    expect(await saldo(estoques[0], produto.clips)).toBe(17);
+
+    // Contagem sem diferença também fica registrada.
+    const igual = await registrar('gestor-a', 'contagens', estoques[0], {
+      produtoId: produto.clips,
+      quantidadeContada: 17,
+    }).expect(201);
+    expect(igual.body).toMatchObject({ quantidade: 0, quantidadeContada: 17 });
+
+    await registrar('gestor-a', 'contagens', estoques[0], {
+      produtoId: produto.clips,
+      quantidadeContada: 0,
+    }).expect(201);
+    expect(await saldo(estoques[0], produto.clips)).toBe(0);
+
+    const contagens = await consultar(
+      'consulta-a',
+      `/api/estoques/${estoques[0]}/movimentacoes?tipo=AJUSTE_CONTAGEM&produtoId=${produto.clips}`,
+    ).expect(200);
+    expect((contagens.body as Pagina).total).toBe(3);
+  });
+
+  it('contagem recusa data, quantidade negativa e quem só consulta', async () => {
+    for (const corpo of [
+      { produtoId: produto.clips, quantidadeContada: -1 },
+      { produtoId: produto.clips, quantidadeContada: 1.5 },
+      { produtoId: produto.clips },
+      {
+        produtoId: produto.clips,
+        quantidadeContada: 1,
+        dataHora: '2026-10-01T10:00:00-03:00',
+      },
+    ]) {
+      await registrar('admin', 'contagens', estoques[0], corpo).expect(400);
+    }
+    await registrar('consulta-a', 'contagens', estoques[0], {
+      produtoId: produto.clips,
+      quantidadeContada: 1,
+    }).expect(403);
+    await registrar('admin', 'contagens', estoques[0], {
+      produtoId: produto.notebook,
+      quantidadeContada: 1,
+    }).expect(400);
+  });
+
+  it('transferência move o saldo entre estoques com permissão só na origem', async () => {
+    await registrar('gestor-a', 'entradas', estoques[0], {
+      produtoId: produto.clips,
+      quantidade: 10,
+    }).expect(201);
+    // gestor-a não tem acesso ao estoque B, mas pode enviar para ele.
+    const transferencia = await registrar(
+      'gestor-a',
+      'transferencias',
+      estoques[0],
+      {
+        produtoId: produto.clips,
+        estoqueDestinoId: estoques[1],
+        quantidade: 4,
+      },
+    ).expect(201);
+    expect(transferencia.body).toMatchObject({
+      tipo: 'TRANSFERENCIA',
+      estoqueId: estoques[0],
+      estoqueDestinoId: estoques[1],
+      quantidade: 4,
+      estoqueDestino: { id: estoques[1] },
+    });
+    expect(await saldo(estoques[0], produto.clips)).toBe(6);
+    expect(await saldo(estoques[1], produto.clips)).toBe(4);
+    // Mas não pode tirar do estoque B.
+    await registrar('gestor-a', 'transferencias', estoques[1], {
+      produtoId: produto.clips,
+      estoqueDestinoId: estoques[0],
+      quantidade: 1,
+    }).expect(404);
+
+    await registrar('gestor-a', 'transferencias', estoques[0], {
+      produtoId: produto.clips,
+      estoqueDestinoId: estoques[1],
+      quantidade: 7,
+    }).expect(409);
+    await registrar('consulta-a', 'transferencias', estoques[0], {
+      produtoId: produto.clips,
+      estoqueDestinoId: estoques[1],
+      quantidade: 1,
+    }).expect(403);
+    await registrar('gestor-a', 'transferencias', estoques[0], {
+      produtoId: produto.clips,
+      estoqueDestinoId: estoques[0],
+      quantidade: 1,
+    }).expect(400);
+    await registrar('gestor-a', 'transferencias', estoques[0], {
+      produtoId: produto.clips,
+      estoqueDestinoId: 2147483647,
+      quantidade: 1,
+    }).expect(404);
+    await registrar('gestor-a', 'transferencias', estoques[0], {
+      produtoId: produto.clips,
+      quantidade: 1,
+    }).expect(400);
+    expect(await saldo(estoques[0], produto.clips)).toBe(6);
+  });
+
+  it('transferência para estoque desativado é recusada', async () => {
+    await prisma.estoque.update({
+      where: { id: estoques[1] },
+      data: { ativo: false },
+    });
+    try {
+      const recusa = await registrar('admin', 'transferencias', estoques[0], {
+        produtoId: produto.clips,
+        estoqueDestinoId: estoques[1],
+        quantidade: 1,
+      }).expect(400);
+      expect((recusa.body as { message: string }).message).toBe(
+        'Estoque de destino desativado não recebe movimentações.',
+      );
+    } finally {
+      await prisma.estoque.update({
+        where: { id: estoques[1] },
+        data: { ativo: true },
+      });
     }
   });
 });
