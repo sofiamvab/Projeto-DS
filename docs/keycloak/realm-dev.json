@@ -1,0 +1,83 @@
+{
+  "realm": "estoque-cin",
+  "displayName": "Estoque CIn (desenvolvimento)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Administração central (Responsável pela GERINFRA): acesso a tudo"
+      },
+      {
+        "name": "gestor_consulta",
+        "description": "Consulta (gestor/chefia): vê saldos, empréstimos e relatórios, sem alterar"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "estoque-frontend",
+      "name": "Estoque CIn (front React)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "admin.teste",
+      "firstName": "Admin",
+      "lastName": "Teste",
+      "email": "admin.teste@exemplo.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "senha123", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-estoque-cin", "admin"]
+    },
+    {
+      "username": "gestor.teste",
+      "firstName": "Gestor",
+      "lastName": "Teste",
+      "email": "gestor.teste@exemplo.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "senha123", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-estoque-cin"]
+    },
+    {
+      "username": "consulta.teste",
+      "firstName": "Consulta",
+      "lastName": "Teste",
+      "email": "consulta.teste@exemplo.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "senha123", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-estoque-cin", "gestor_consulta"]
+    }
+  ]
+}
