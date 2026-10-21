@@ -34,6 +34,31 @@ Toda rota exige um token do Keycloak no cabeçalho `Authorization: Bearer <token
 
 Nos controllers, use `@UsuarioAtual()` para receber o usuário logado, `@Publico()` para liberar uma rota sem login e `@SomenteAdmin()` para restringir ao papel `admin`.
 
+### Permissão por estoque
+
+| Quem | Consultar um estoque | Gerenciar um estoque |
+| --- | --- | --- |
+| papel `admin` | todos | todos |
+| papel `gestor_consulta` | todos | só se o grupo dele tiver `GERENCIAR` |
+| grupo com `GERENCIAR` | aquele estoque | aquele estoque |
+| grupo com `CONSULTAR` | aquele estoque | não (403) |
+| sem grupo no estoque | não (404, o estoque "não existe" para ele) | não (404) |
+
+Como usar nos módulos:
+
+```ts
+// rota de um estoque específico: lê :estoqueId da URL ou estoqueId do corpo
+@PermissaoEstoque('GERENCIAR')
+@Post(':estoqueId/movimentacoes') ...
+
+@PermissaoEstoque('CONSULTAR', { campo: 'id' }) // para /estoques/:id
+@Get(':id') ...
+
+// listagens: filtre pelos estoques que o usuário pode ver
+constructor(private readonly permissoes: PermissoesEstoqueService) {}
+prisma.bem.findMany({ where: { estoque: this.permissoes.estoquesVisiveis(usuario) } });
+```
+
 Erros conhecidos do banco viram respostas claras automaticamente: registro duplicado → 409, registro inexistente → 404, relacionamento inválido → 400.
 
 **Usuário fixo de desenvolvimento:** com `AUTH_DEV_USUARIO=admin`, `gestor` ou `consulta` no `.env`, o token é ignorado e toda requisição entra como esse usuário. Serve para desenvolver sem o Keycloak. A API se recusa a subir se a variável estiver ligada com `NODE_ENV=production`.
