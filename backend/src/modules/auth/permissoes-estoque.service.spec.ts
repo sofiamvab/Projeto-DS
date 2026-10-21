@@ -130,3 +130,44 @@ describe('PermissoesEstoqueService', () => {
     });
   });
 });
+
+describe('PermissoesEstoqueService.resumo', () => {
+  const findMany = jest.fn();
+  const service = new PermissoesEstoqueService({
+    permissaoEstoque: { findMany },
+  } as unknown as PrismaService);
+  const usuario = (papeis: string[] = []) =>
+    ({ id: 10, papeis }) as UsuarioAutenticado;
+
+  beforeEach(() => findMany.mockReset());
+
+  it('admin gerencia e consulta', async () => {
+    await expect(service.resumo(usuario(['admin']))).resolves.toEqual({
+      gerenciaEstoques: true,
+      consultaEstoques: true,
+    });
+  });
+
+  it('grupo com GERENCIAR faz do usuário gestor', async () => {
+    findMany.mockResolvedValue([{ nivel: 'GERENCIAR' }]);
+    await expect(service.resumo(usuario())).resolves.toEqual({
+      gerenciaEstoques: true,
+      consultaEstoques: false,
+    });
+  });
+
+  it('papel gestor_consulta consulta mesmo sem grupo', async () => {
+    findMany.mockResolvedValue([]);
+    await expect(service.resumo(usuario(['gestor_consulta']))).resolves.toEqual(
+      { gerenciaEstoques: false, consultaEstoques: true },
+    );
+  });
+
+  it('sem papel e sem grupo: nada', async () => {
+    findMany.mockResolvedValue([]);
+    await expect(service.resumo(usuario())).resolves.toEqual({
+      gerenciaEstoques: false,
+      consultaEstoques: false,
+    });
+  });
+});

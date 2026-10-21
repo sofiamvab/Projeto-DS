@@ -172,6 +172,26 @@ describe('Permissão por estoque (e2e)', () => {
     await como('gestor').post(url, {}).expect(400);
   });
 
+  it('/api/auth/eu diz se o usuário gerencia ou consulta estoques', async () => {
+    const resumo = async (perfil: string) =>
+      (await como(perfil).get('/api/auth/eu').expect(200)).body as {
+        gerenciaEstoques: boolean;
+        consultaEstoques: boolean;
+      };
+    expect(await resumo('gestor')).toMatchObject({
+      gerenciaEstoques: true,
+      consultaEstoques: true, // CONSULTAR no estoque B
+    });
+    expect(await resumo('consulta')).toMatchObject({
+      gerenciaEstoques: false,
+      consultaEstoques: true,
+    });
+    expect(await resumo('semgrupo')).toMatchObject({
+      gerenciaEstoques: false,
+      consultaEstoques: false,
+    });
+  });
+
   it('listagem filtrada pelos estoques visíveis', async () => {
     const listar = async (perfil: string) =>
       (await como(perfil).get('/api/teste-permissao').expect(200))

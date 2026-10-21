@@ -1,0 +1,67 @@
+import { useMemo } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { ErroApi } from './api/cliente';
+import { modoDev } from './auth/keycloak';
+import { useUsuario, type UsuarioLogado } from './auth/usuario';
+import { Cabecalho } from './componentes/Cabecalho';
+import { Layout } from './layout/Layout';
+import { perfisDoUsuario, podeVer, TELAS } from './navegacao/telas';
+import { Dashboard } from './paginas/Dashboard';
+import { EmConstrucao } from './paginas/EmConstrucao';
+
+// Quando uma frente implementar a sua tela, troque o EmConstrucao aqui.
+function criarRotas(usuario: UsuarioLogado) {
+  const perfis = perfisDoUsuario(usuario);
+  return createBrowserRouter([
+    {
+      element: <Layout usuario={usuario} />,
+      children: [
+        ...TELAS.map((tela) => ({
+          path: tela.caminho,
+          element: !podeVer(tela, perfis) ? (
+            <Navigate to="/" replace />
+          ) : tela.caminho === '/' ? (
+            <Dashboard usuario={usuario} />
+          ) : (
+            <EmConstrucao tela={tela} />
+          ),
+        })),
+        { path: '*', element: <Navigate to="/" replace /> },
+      ],
+    },
+  ]);
+}
+
+export default function App() {
+  const { data: usuario, error, isPending, refetch } = useUsuario();
+  const roteador = useMemo(
+    () => (usuario ? criarRotas(usuario) : null),
+    [usuario],
+  );
+
+  if (isPending) {
+    return <p className="carregando">Carregando…</p>;
+  }
+  if (error) {
+    const semLogin = error instanceof ErroApi && error.status === 401;
+    return (
+      <main>
+        <Cabecalho titulo="Não foi possível entrar" />
+        <div className="card">
+          <p>{error.message}</p>
+          {semLogin && modoDev && (
+            <p>
+              No modo de desenvolvimento, o backend precisa de{' '}
+              <code>AUTH_DEV_USUARIO</code> no <code>backend/.env</code>.
+            </p>
+          )}
+          <button type="button" className="botao" onClick={() => refetch()}>
+            Tentar de novo
+          </button>
+        </div>
+      </main>
+    );
+  }
+  return roteador && <RouterProvider router={roteador} />;
+}
