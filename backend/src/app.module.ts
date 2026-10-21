@@ -6,6 +6,7 @@ import { EstoquesModule } from './modules/estoques/estoques.module';
 import { EstoquesMinimosModule } from './modules/estoques-minimos/estoques-minimos.module';
 import { GruposModule } from './modules/grupos/grupos.module';
 import { HealthModule } from './modules/health/health.module';
+import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.module';
 import { ProdutosModule } from './modules/produtos/produtos.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriasModule,
     ProdutosModule,
     EstoquesMinimosModule,
+    MovimentacoesModule,
   ],
 })
 export class AppModule {}
