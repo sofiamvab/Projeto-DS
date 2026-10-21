@@ -13,19 +13,35 @@ API em NestJS 11 com Node.js 24 (TypeScript), PostgreSQL e Prisma 7. Estrutura, 
 
    No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\<versão>\bin`. Também dá para criar o banco pelo pgAdmin.
 3. Copie `.env.example` para `.env` e coloque a senha na `DATABASE_URL`.
-4. Instale e rode:
+   Sem o Keycloak instalado, coloque também `AUTH_DEV_USUARIO=admin` (ver [Login](#login)).
+4. Instale, crie as tabelas e rode:
 
    ```bash
-   npm install          # também gera o cliente do Prisma (postinstall)
-   npm run start:dev    # http://localhost:3000/api
+   npm install              # também gera o cliente do Prisma (postinstall)
+   npx prisma migrate dev   # cria/atualiza as tabelas no seu banco
+   npm run start:dev        # http://localhost:3000/api
    ```
+
+Depois de um `git pull` que traga mudanças em `prisma/`, rode `npx prisma migrate dev` de novo. Ele aplica as migrations novas e regenera o cliente. Sem isso, o TypeScript e o lint não reconhecem os modelos novos.
+
+## Login
+
+Toda rota exige um token do Keycloak no cabeçalho `Authorization: Bearer <token>`, exceto `GET /api/health`. O backend:
+
+1. confere a assinatura (chaves públicas do realm), a validade, o emissor e o client (`azp`);
+2. cria ou atualiza o `Usuario` no banco a partir do token (`sub`, nome, e-mail, username);
+3. lê os papéis globais `admin` e `gestor_consulta` (realm roles).
+
+Nos controllers, use `@UsuarioAtual()` para receber o usuário logado e `@Publico()` para liberar uma rota sem login.
+
+**Usuário fixo de desenvolvimento:** com `AUTH_DEV_USUARIO=admin`, `gestor` ou `consulta` no `.env`, o token é ignorado e toda requisição entra como esse usuário. Serve para desenvolver sem o Keycloak. A API se recusa a subir se a variável estiver ligada com `NODE_ENV=production`.
 
 ## Comandos
 
 ```bash
 npm run start:dev    # servidor com recarga ao salvar
 npm run lint         # ESLint + Prettier (corrige o que for automático)
-npm test             # testes unitários (não usam o banco)
+npm test             # testes unitários (não usam o banco nem o Keycloak)
 npm run test:e2e     # testes de ponta a ponta (precisam do banco rodando)
 npm run build        # compila para dist/
 
@@ -39,7 +55,8 @@ npx prisma studio                       # abre o banco no navegador
 | Rota | Descrição |
 | --- | --- |
 | `GET /api/health` | healthcheck, sem login |
-| `/api/docs` | documentação Swagger |
+| `GET /api/auth/eu` | usuário logado e seus papéis |
+| `/api/docs` | documentação Swagger (botão **Authorize** para colar o token) |
 
 ## Variáveis de ambiente
 
@@ -49,6 +66,10 @@ Copie `.env.example` para `.env` e ajuste os valores. Cada variável nova deve e
 | --- | --- | --- |
 | `PORT` | `3000` | porta da API |
 | `DATABASE_URL` | — | conexão com o PostgreSQL, ex.: `postgresql://postgres:SENHA@localhost:5432/estoque_cin?schema=public` |
+| `KEYCLOAK_URL` | — | endereço do Keycloak, ex.: `http://localhost:8080` |
+| `KEYCLOAK_REALM` | — | realm, ex.: `estoque-cin` |
+| `KEYCLOAK_CLIENT_ID` | — | client do front; tokens de outro client são recusados. Vazio = não confere |
+| `AUTH_DEV_USUARIO` | vazio | só em desenvolvimento: `admin`, `gestor` ou `consulta` desligam o login |
 
 ## Estrutura
 

@@ -17,6 +17,9 @@ export function configurarApp(app: INestApplication): void {
     .setTitle('Estoque CIn')
     .setDescription('API de estoque, patrimônio e empréstimos da GERINFRA')
     .setVersion('0.1.0')
+    // Botão "Authorize" no Swagger: cole o access token do Keycloak.
+    .addBearerAuth()
+    .addSecurityRequirements('bearer')
     .build();
   const documento = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, documento);
