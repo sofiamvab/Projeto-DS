@@ -57,3 +57,37 @@ describe('UsuariosService.sincronizar', () => {
     });
   });
 });
+
+describe('UsuariosService.definirAtivo', () => {
+  let prisma: { usuario: { count: jest.Mock; update: jest.Mock } };
+  let service: UsuariosService;
+
+  beforeEach(() => {
+    prisma = {
+      usuario: { count: jest.fn().mockResolvedValue(1), update: jest.fn() },
+    };
+    service = new UsuariosService(prisma as unknown as PrismaService);
+  });
+
+  it('admin não pode desativar a si mesmo', async () => {
+    await expect(service.definirAtivo(3, false, 3)).rejects.toThrow(
+      'Você não pode desativar a si mesmo.',
+    );
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('desativa outro usuário', async () => {
+    await service.definirAtivo(4, false, 3);
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 4 },
+      data: { ativo: false },
+    });
+  });
+
+  it('responde 404 para usuário inexistente', async () => {
+    prisma.usuario.count.mockResolvedValue(0);
+    await expect(service.definirAtivo(99, false, 3)).rejects.toThrow(
+      'Usuário não encontrado.',
+    );
+  });
+});

@@ -1,5 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { PrismaErrosFilter } from './prisma/prisma-erros.filter';
 
 // Separado do main.ts para que os testes e2e sobam a API com a mesma configuração.
 export function configurarApp(app: INestApplication): void {
@@ -11,6 +13,10 @@ export function configurarApp(app: INestApplication): void {
       forbidNonWhitelisted: true, // e recusa a requisição se vierem campos extras
       transform: true, // converte o corpo para a classe do DTO
     }),
+  );
+
+  app.useGlobalFilters(
+    new PrismaErrosFilter(app.get(HttpAdapterHost).httpAdapter),
   );
 
   const config = new DocumentBuilder()
