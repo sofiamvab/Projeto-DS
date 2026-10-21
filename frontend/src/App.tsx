@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ErroApi } from './api/cliente';
@@ -9,8 +9,15 @@ import { Layout } from './layout/Layout';
 import { perfisDoUsuario, podeVer, TELAS } from './navegacao/telas';
 import { Dashboard } from './paginas/Dashboard';
 import { EmConstrucao } from './paginas/EmConstrucao';
+import { UsuariosPermissoes } from './paginas/usuarios/UsuariosPermissoes';
 
-// Quando uma frente implementar a sua tela, troque o EmConstrucao aqui.
+// Telas prontas. Ao implementar a sua, acrescente uma linha aqui; as que
+// não estão no mapa mostram "em construção".
+const PAGINAS: Record<string, (usuario: UsuarioLogado) => ReactNode> = {
+  '/': (usuario) => <Dashboard usuario={usuario} />,
+  '/usuarios': () => <UsuariosPermissoes />,
+};
+
 function criarRotas(usuario: UsuarioLogado) {
   const perfis = perfisDoUsuario(usuario);
   return createBrowserRouter([
@@ -21,10 +28,8 @@ function criarRotas(usuario: UsuarioLogado) {
           path: tela.caminho,
           element: !podeVer(tela, perfis) ? (
             <Navigate to="/" replace />
-          ) : tela.caminho === '/' ? (
-            <Dashboard usuario={usuario} />
           ) : (
-            <EmConstrucao tela={tela} />
+            (PAGINAS[tela.caminho]?.(usuario) ?? <EmConstrucao tela={tela} />)
           ),
         })),
         { path: '*', element: <Navigate to="/" replace /> },

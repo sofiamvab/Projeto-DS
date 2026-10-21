@@ -307,3 +307,132 @@ tr:last-child td {
     padding: 20px 16px;
   }
 }
+
+/* Formulários, abas e listas */
+.suave {
+  color: var(--texto-suave);
+  font-size: 12px;
+  display: block;
+}
+.abas {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.abas button {
+  padding: 7px 14px;
+  border-radius: 20px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+.abas button.ativa {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #fff;
+}
+.grade-2 {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.card h3 {
+  font-size: 14px;
+  margin: 18px 0 8px;
+}
+.titulo-com-acao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.titulo-com-acao h2 {
+  margin: 0;
+}
+.lista {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--linha);
+  font-size: 13px;
+}
+.lista li:first-child {
+  border-top: 0;
+}
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--linha);
+}
+.formulario h2 {
+  margin: 0;
+}
+.formulario label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+.formulario .botao {
+  align-self: flex-start;
+}
+.linha-formulario {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+input,
+select {
+  border: 1px solid var(--linha);
+  background: var(--cartao);
+  color: var(--texto);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+}
+.linha-formulario select {
+  flex: 1 1 160px;
+}
+.botao.pequeno {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.botao.perigo {
+  background: var(--vermelho-fundo);
+  color: var(--vermelho);
+}
+.botao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mensagem-erro {
+  background: var(--vermelho-fundo);
+  color: var(--vermelho);
+  border-radius: 9px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .grade-2 {
+    grid-template-columns: 1fr;
+  }
+}
