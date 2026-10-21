@@ -12,13 +12,21 @@ export class CriarEstoqueDto {
   @MaxLength(100)
   nome!: string;
 
-  @ApiPropertyOptional({ example: 'Materiais de expediente', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Materiais de expediente',
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   descricao?: string | null;
 
-  @ApiPropertyOptional({ example: 'Bloco A, sala 10', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Bloco A, sala 10',
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)

@@ -19,7 +19,16 @@ CONTRIBUTING.md
 
 ## Estado atual
 
-O `backend/` já tem o esqueleto NestJS 11 com as dependências iniciais, mas ainda sem regras de negócio, banco ou login. O `frontend/` ainda não foi criado. Escopo, modelo de dados, regras e divisão da equipe estão em [`docs/ESCOPO.md`](docs/ESCOPO.md).
+O `backend/` tem API NestJS 11, PostgreSQL com Prisma 7, autenticação, grupos e
+permissões por estoque. A entrega de backend da Frente 2 para a Sprint 2 inclui
+CRUD de estoques, categorias e produtos e configuração de mínimo por produto
+e estoque, com testes e documentação no Swagger. Contratos e regras de acesso
+estão em [`backend/README.md`](backend/README.md).
+
+O `frontend/` ainda não foi criado; as telas da Frente 2 dependem da base React
+da Frente 5. Bens patrimoniais, movimentações, cálculo de saldo e alertas fazem
+parte das próximas sprints. Escopo e divisão da equipe estão em
+[`docs/ESCOPO.md`](docs/ESCOPO.md).
 
 ## Fluxo mínimo previsto
 
@@ -36,11 +45,15 @@ Os requisitos do MVP (estoques, permissões, produtos, bens, movimentações, em
 
 ## Instalação e execução
 
-Os comandos abaixo instalam e executam o que já existe. Eles ainda não implementam o fluxo de estoque e empréstimos.
+Os comandos abaixo executam a API e os cadastros já implementados. O fluxo de
+movimentações e empréstimos será entregue nas próximas sprints.
 
 ### Pré-requisitos
 
 - Instale o [Node.js 24 LTS](https://nodejs.org/en/download). O npm é instalado junto com o Node.js.
+- Instale PostgreSQL 16 ou mais novo, crie o banco `estoque_cin` e configure
+  `DATABASE_URL` em `backend/.env` a partir do `.env.example`. O passo a passo
+  está em [`backend/README.md`](backend/README.md).
 - Confira as versões no terminal:
 
 ```bash
@@ -63,13 +76,13 @@ No terminal, a partir da raiz do repositório:
 
 ```bash
 cd backend
-npm install
+npm ci
+npx prisma migrate deploy
 npm run start:dev
 ```
 
-O servidor de desenvolvimento fica disponível em `http://localhost:3000`.
-
-O npm 11 mostra avisos `allow-scripts` durante a instalação; por enquanto podem ser ignorados.
+A API usa o prefixo `/api`; o Swagger fica em `http://localhost:3000/api/docs`
+e o healthcheck em `http://localhost:3000/api/health`.
 
 ### Front-end — React com Vite
 
@@ -79,6 +92,10 @@ Ainda não criado (Frente 5, ver seção 9 do [`docs/ESCOPO.md`](docs/ESCOPO.md)
 
 Em produção, o login usa o Keycloak institucional federado ao LDAP. Em desenvolvimento, sem acesso ao LDAP da UFPE, a equipe usa um Keycloak local com um usuário de teste por perfil: instalação e senhas em [`docs/keycloak/README.md`](docs/keycloak/README.md). Não coloque credenciais reais ou segredos no repositório.
 
+Para desenvolver os cadastros sem Keycloak, configure `AUTH_DEV_USUARIO=admin`
+no `.env`, conforme [`backend/README.md`](backend/README.md). Esse modo é
+exclusivo de desenvolvimento e não pode ser usado com `NODE_ENV=production`.
+
 As dependências geradas ficam nos `package.json` de cada aplicação. Adicione novas bibliotecas ao manifesto correspondente quando forem escolhidas para implementar as funcionalidades do projeto.
 
 ## Documentação
@@ -87,3 +104,4 @@ As dependências geradas ficam nos `package.json` de cada aplicação. Adicione 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): regras de contribuição.
 - [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md): entidades e regras de consistência.
 - [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md): decisões e pontos pendentes de arquitetura.
+- [`docs/revisao-sprint2-frente2.md`](docs/revisao-sprint2-frente2.md): revisão do backend da Frente 2, correções e resultados de validação.

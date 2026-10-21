@@ -16,21 +16,23 @@ describe('Estoques (e2e)', () => {
   const grupos: number[] = [];
   const usuarios: number[] = [];
   const identidades: Record<string, DadosToken> = Object.fromEntries(
-    ['admin', 'gestor', 'consulta', 'sem-grupo'].map((perfil) => [
-      perfil,
-      {
-        keycloakId: `estoques-e2e-${perfil}-${sufixo}`,
-        username: `estoques-e2e-${perfil}-${sufixo}`,
-        nome: `Teste ${perfil}`,
-        email: null,
-        papeis:
-          perfil === 'admin'
-            ? ['admin']
-            : perfil === 'consulta'
-              ? ['gestor_consulta']
-              : [],
-      },
-    ]),
+    ['admin', 'gestor', 'consulta', 'sem-grupo', 'consulta-local'].map(
+      (perfil) => [
+        perfil,
+        {
+          keycloakId: `estoques-e2e-${perfil}-${sufixo}`,
+          username: `estoques-e2e-${perfil}-${sufixo}`,
+          nome: `Teste ${perfil}`,
+          email: null,
+          papeis:
+            perfil === 'admin'
+              ? ['admin']
+              : perfil === 'consulta'
+                ? ['gestor_consulta']
+                : [],
+        },
+      ],
+    ),
   );
 
   const api = () => request(app.getHttpServer());
@@ -71,7 +73,7 @@ describe('Estoques (e2e)', () => {
       data: {
         nome: nome('Consulta'),
         membros: {
-          create: [{ usuarioId: usuarios[1] }, { usuarioId: usuarios[2] }],
+          create: [{ usuarioId: usuarios[1] }, { usuarioId: usuarios[4] }],
         },
         permissoes: { create: { estoqueId: estoques[0], nivel: 'CONSULTAR' } },
       },
@@ -108,7 +110,7 @@ describe('Estoques (e2e)', () => {
 
   it.each([
     ['gestor', [0, 1]],
-    ['consulta', [0]],
+    ['consulta-local', [0]],
     ['sem-grupo', []],
   ] as const)(
     'filtra a listagem para %s, sem duplicar por grupo',
@@ -133,17 +135,74 @@ describe('Estoques (e2e)', () => {
     );
   });
 
+  it('papel global de consulta enxerga todos os estoques, inclusive fora dos grupos', async () => {
+    const resposta = await api()
+      .get('/api/estoques')
+      .auth('consulta', { type: 'bearer' })
+      .expect(200);
+    expect((resposta.body as { id: number }[]).map((e) => e.id)).toEqual(
+      expect.arrayContaining(estoques),
+    );
+    for (const id of estoques) {
+      await api()
+        .get(`/api/estoques/${id}`)
+        .auth('consulta', { type: 'bearer' })
+        .expect(200);
+    }
+  });
+
+  it('Swagger publica os campos opcionais de estoque como texto anulável', async () => {
+    const resposta = await api().get('/api/docs-json').expect(200);
+    const documento = resposta.body as {
+      components: {
+        schemas: Record<string, { properties: Record<string, unknown> }>;
+      };
+    };
+    for (const tipo of ['CriarEstoqueDto', 'AtualizarEstoqueDto']) {
+      for (const campo of ['descricao', 'localizacao']) {
+        expect(
+          documento.components.schemas[tipo].properties[campo],
+        ).toMatchObject({ type: 'string', nullable: true });
+      }
+    }
+  });
+
+  it('rejeita identificadores fora do domínio inteiro do banco sem responder 500', async () => {
+    for (const id of [
+      '2147483648',
+      '999999999999999999999',
+      '0',
+      '-1',
+      '1.5',
+      '1e3',
+    ]) {
+      await api()
+        .get(`/api/estoques/${id}`)
+        .auth('admin', { type: 'bearer' })
+        .expect(400);
+      await api()
+        .patch(`/api/estoques/${id}`)
+        .auth('admin', { type: 'bearer' })
+        .send({ ativo: false })
+        .expect(400);
+      await api()
+        .delete(`/api/estoques/${id}`)
+        .auth('admin', { type: 'bearer' })
+        .expect(400);
+    }
+  });
+
   it('consulta somente detalhes autorizados, sem revelar estoque de outro grupo', async () => {
     await api()
       .get(`/api/estoques/${estoques[0]}`)
-      .auth('consulta', { type: 'bearer' })
+      .auth('consulta-local', { type: 'bearer' })
       .expect(200);
     await api()
       .get(`/api/estoques/${estoques[1]}`)
-      .auth('consulta', { type: 'bearer' })
+      .auth('consulta-local', { type: 'bearer' })
       .expect(404);
     await api()
-      .get('/api/estoques/0')
+      .get('/api/estoques/2147483647')
       .auth('admin', { type: 'bearer' })
       .expect(404);
     await api()
@@ -152,7 +211,7 @@ describe('Estoques (e2e)', () => {
       .expect(400);
   });
 
-  it.each(['gestor', 'consulta', 'sem-grupo'])(
+  it.each(['gestor', 'consulta', 'sem-grupo', 'consulta-local'])(
     'recusa todas as escritas de %s',
     async (perfil) => {
       await api()

@@ -431,4 +431,85 @@ describe('Estoque mínimo por produto e estoque (e2e)', () => {
         .expect(400);
     }
   });
+
+  it('integra CRUD de estoques e catálogo com concessão, redução e revogação de acesso pela API', async () => {
+    const estoque = await api()
+      .post('/api/estoques')
+      .auth('admin', { type: 'bearer' })
+      .send({ nome: `Jornada ${sufixo}` })
+      .expect(201);
+    const estoqueId = (estoque.body as { id: number }).id;
+    estoques.push(estoqueId);
+    const grupo = await api()
+      .post('/api/grupos')
+      .auth('admin', { type: 'bearer' })
+      .send({ nome: `Jornada ${sufixo}` })
+      .expect(201);
+    const grupoId = (grupo.body as { id: number }).id;
+    grupos.push(grupoId);
+    await consultar('sem-grupo', estoqueId).expect(404);
+    await api()
+      .get('/api/produtos')
+      .auth('sem-grupo', { type: 'bearer' })
+      .expect(403);
+
+    await api()
+      .put(`/api/grupos/${grupoId}/membros/${usuarios['sem-grupo']}`)
+      .auth('admin', { type: 'bearer' })
+      .expect(200);
+    await api()
+      .put(`/api/grupos/${grupoId}/permissoes/${estoqueId}`)
+      .auth('admin', { type: 'bearer' })
+      .send({ nivel: 'GERENCIAR' })
+      .expect(200);
+    const produto = await api()
+      .post('/api/produtos')
+      .auth('sem-grupo', { type: 'bearer' })
+      .send({
+        descricao: `Jornada ${sufixo}`,
+        unidade: 'und',
+        categoriaId,
+        tipoControle: 'CONSUMO',
+      })
+      .expect(201);
+    const produtoId = (produto.body as { id: number }).id;
+    produtos.push(produtoId);
+    await definir('sem-grupo', estoqueId, produtoId, 5).expect(200);
+    const visivel = await api()
+      .get(`/api/estoques/${estoqueId}`)
+      .auth('sem-grupo', { type: 'bearer' })
+      .expect(200);
+    expect(visivel.body).toMatchObject({ id: estoqueId });
+
+    await api()
+      .put(`/api/grupos/${grupoId}/permissoes/${estoqueId}`)
+      .auth('admin', { type: 'bearer' })
+      .send({ nivel: 'CONSULTAR' })
+      .expect(200);
+    await consultar('sem-grupo', estoqueId, produtoId).expect(200);
+    await definir('sem-grupo', estoqueId, produtoId, 6).expect(403);
+    await api()
+      .patch(`/api/produtos/${produtoId}`)
+      .auth('sem-grupo', { type: 'bearer' })
+      .send({ ativo: false })
+      .expect(403);
+
+    await api()
+      .delete(`/api/grupos/${grupoId}/permissoes/${estoqueId}`)
+      .auth('admin', { type: 'bearer' })
+      .expect(204);
+    await consultar('sem-grupo', estoqueId, produtoId).expect(404);
+    await api()
+      .get(`/api/estoques/${estoqueId}`)
+      .auth('sem-grupo', { type: 'bearer' })
+      .expect(404);
+    await api()
+      .get('/api/produtos')
+      .auth('sem-grupo', { type: 'bearer' })
+      .expect(403);
+    const preservado = await consultar('admin', estoqueId, produtoId).expect(
+      200,
+    );
+    expect(preservado.body).toMatchObject({ quantidadeMinima: 5 });
+  });
 });

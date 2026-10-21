@@ -83,7 +83,7 @@ npx prisma studio                       # abre o banco no navegador
 | --- | --- |
 | `GET /api/health` | healthcheck, sem login |
 | `GET /api/auth/eu` | usuário logado e seus papéis |
-| `GET /api/estoques`, `GET /api/estoques/:id` | lista e consulta estoques permitidos pelos grupos; admin vê todos |
+| `GET /api/estoques`, `GET /api/estoques/:id` | lista e consulta estoques permitidos; admin e consulta global veem todos |
 | `POST /api/estoques`, `PATCH /api/estoques/:id`, `DELETE /api/estoques/:id` | cria, altera/desativa e exclui estoques (só admin) |
 | `GET/POST /api/categorias`, `GET/PATCH/DELETE /api/categorias/:id` | cadastro de categorias do catálogo compartilhado |
 | `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | cadastro de produtos de consumo e patrimoniais |
@@ -106,15 +106,16 @@ duplicados respondem 409.
 
 Somente admin cria, altera e exclui estoques, mesmo que o usuário tenha
 `GERENCIAR`. Nas consultas, `CONSULTAR` e `GERENCIAR` permitem ler os estoques
-vinculados aos grupos do usuário. O papel global `gestor_consulta` sozinho
-não concede acesso a outros estoques. A lista não duplica estoques com mais
-de um grupo; quem não tem vínculo recebe `[]`. Consultar um ID inexistente
-ou sem permissão responde 404.
+vinculados aos grupos do usuário. Admin e o papel global `gestor_consulta`
+podem consultar todos os estoques, conforme o serviço de permissões da Frente 1.
+A lista não duplica estoques com mais de um grupo; sem papel global e sem
+vínculo, retorna `[]`. Consultar um ID inexistente ou sem permissão responde
+404. IDs devem ser inteiros positivos até `2147483647`; IDs inválidos retornam 400.
 
 A exclusão retorna 204; um estoque com bens, movimentações ou empréstimos
 vinculados não pode ser excluído (400). Nesse caso, use a desativação.
-A autorização de leitura está no próprio módulo de estoques, sem modificar
-o módulo de autenticação da Frente 1.
+A autorização de leitura usa os filtros do `PermissoesEstoqueService` da
+Frente 1, também utilizados pelo módulo de estoque mínimo.
 
 Os testes em `test/estoques.e2e-spec.ts` exercitam o PostgreSQL real, validação,
 CRUD e isolamento entre grupos. Apenas a validação externa dos tokens é

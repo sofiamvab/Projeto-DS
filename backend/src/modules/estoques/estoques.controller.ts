@@ -6,19 +6,25 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
 } from '@nestjs/common';
-import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { SomenteAdmin } from '../auth/somente-admin.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { UsuarioAtual } from '../auth/usuario-atual.decorator';
 import { AtualizarEstoqueDto } from './dto/atualizar-estoque.dto';
 import { CriarEstoqueDto } from './dto/criar-estoque.dto';
+import { IdentificadorEstoqueDto } from './dto/identificador-estoque.dto';
 import { EstoquesService } from './estoques.service';
 
 @ApiTags('estoques')
+@ApiBadRequestResponse({ description: 'Dados ou identificador inválidos' })
 @Controller('estoques')
 export class EstoquesController {
   constructor(private readonly estoques: EstoquesService) {}
@@ -32,10 +38,10 @@ export class EstoquesController {
   @Get(':id')
   @ApiNotFoundResponse({ description: 'Estoque inexistente ou sem acesso' })
   buscar(
-    @Param('id', ParseIntPipe) id: number,
+    @Param() parametros: IdentificadorEstoqueDto,
     @UsuarioAtual() usuario: UsuarioAutenticado,
   ) {
-    return this.estoques.buscar(id, usuario);
+    return this.estoques.buscar(parametros.id, usuario);
   }
 
   @Post()
@@ -47,16 +53,16 @@ export class EstoquesController {
   @Patch(':id')
   @SomenteAdmin()
   atualizar(
-    @Param('id', ParseIntPipe) id: number,
+    @Param() parametros: IdentificadorEstoqueDto,
     @Body() dto: AtualizarEstoqueDto,
   ) {
-    return this.estoques.atualizar(id, dto);
+    return this.estoques.atualizar(parametros.id, dto);
   }
 
   @Delete(':id')
   @SomenteAdmin()
   @HttpCode(HttpStatus.NO_CONTENT)
-  remover(@Param('id', ParseIntPipe) id: number) {
-    return this.estoques.remover(id);
+  remover(@Param() parametros: IdentificadorEstoqueDto) {
+    return this.estoques.remover(parametros.id);
   }
 }
