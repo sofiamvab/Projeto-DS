@@ -10,3 +10,6 @@ coverage/
 .vscode/
 *.log
 uploads/
+
+# Cliente do Prisma (gerado por `npx prisma generate`)
+backend/src/generated/

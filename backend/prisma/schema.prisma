@@ -1,0 +1,13 @@
+// Schema do banco (PostgreSQL). Os modelos da seção 4 do docs/ESCOPO.md entram aqui.
+// Depois de alterar este arquivo: npx prisma migrate dev --name <descricao>
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  // O NestJS compila para CommonJS; o cliente gerado precisa seguir o mesmo formato.
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
