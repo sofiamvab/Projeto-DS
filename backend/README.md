@@ -87,6 +87,8 @@ npx prisma studio                       # abre o banco no navegador
 | `POST /api/estoques`, `PATCH /api/estoques/:id`, `DELETE /api/estoques/:id` | cria, altera/desativa e exclui estoques (só admin) |
 | `GET/POST /api/categorias`, `GET/PATCH/DELETE /api/categorias/:id` | cadastro de categorias do catálogo compartilhado |
 | `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | cadastro de produtos de consumo e patrimoniais |
+| `GET /api/estoques/:estoqueId/minimos` | lista os mínimos configurados no estoque permitido |
+| `GET/PUT/DELETE /api/estoques/:estoqueId/minimos/:produtoId` | consulta, define ou remove o mínimo de um produto nesse estoque |
 | `GET /api/usuarios`, `PATCH /api/usuarios/:id` | lista usuários (após o 1º login) e ativa/desativa (só admin) |
 | `GET/POST /api/grupos`, `GET/PATCH/DELETE /api/grupos/:id` | grupos (só admin) |
 | `PUT/DELETE /api/grupos/:id/membros/:usuarioId` | adiciona/remove membro (só admin) |
@@ -185,6 +187,60 @@ PostgreSQL real, substituindo apenas a validação externa do JWT. Os testes
 unitários cobrem a autorização do catálogo, validação e preservação do tipo
 de controle. Execute `npm test -- --runInBand` e
 `npm run test:e2e -- --runInBand` com o banco de desenvolvimento configurado.
+
+### Estoque mínimo por produto e estoque (Frente 2)
+
+Cada par `(produtoId, estoqueId)` tem, no máximo, uma configuração de mínimo.
+O mesmo produto pode ter mínimos diferentes em estoques diferentes.
+Para criar ou atualizar a configuração, use:
+
+```http
+PUT /api/estoques/1/minimos/2
+Content-Type: application/json
+
+{ "quantidadeMinima": 10 }
+```
+
+Substitua `1` pelo ID do estoque e `2` pelo ID do produto. O `PUT` retorna 200
+tanto na criação quanto na atualização, com os IDs, quantidade e datas da
+configuração. Repetir a operação ou enviar requisições simultâneas não cria
+configurações duplicadas. `quantidadeMinima` é um número JSON inteiro entre
+zero e `2147483647`; valores negativos, fracionários, nulos, strings e campos
+extras respondem 400. IDs devem ser inteiros positivos até `2147483647`.
+
+As consultas usam as permissões por estoque da Frente 1:
+
+- `GET /api/estoques/:estoqueId/minimos` lista somente as configurações desse
+  estoque, ordenadas pela descrição e ID do produto. Inclui um resumo do
+  produto, sem dados operacionais de outros estoques. Sem configurações,
+  retorna `[]`.
+- `GET /api/estoques/:estoqueId/minimos/:produtoId` consulta uma configuração
+  e inclui o resumo do produto. Configuração ausente responde 404; não há
+  conversão automática para zero.
+- `PUT` e `DELETE` exigem admin ou `GERENCIAR` **no estoque solicitado**.
+  Gerenciar outro estoque ou poder editar o catálogo global não basta.
+  Usuários que só podem consultar recebem 403 ao tentar alterar.
+- Leituras permitem `CONSULTAR` ou `GERENCIAR`. Conforme a política atual da
+  Frente 1, admin e o papel global `gestor_consulta` podem consultar todos
+  os estoques. A autorização é verificada a cada requisição.
+- Estoque inexistente ou sem acesso responde 404. Produto inexistente no
+  `PUT` também responde 404. Todas as rotas exigem autenticação.
+
+`DELETE /api/estoques/:estoqueId/minimos/:produtoId` retorna 204 e remove
+somente a configuração. Preserva o produto e os mínimos de outros estoques.
+Se ela já não existir, responde 404. Um mínimo explicitamente configurado
+como zero continua válido; remover a configuração significa deixá-lo sem
+mínimo definido. Estoques e produtos com mínimos vinculados continuam
+protegidos contra exclusão pelas FKs existentes.
+
+Os endpoints aparecem na seção **estoques mínimos** do Swagger. O cálculo
+de alertas da Frente 3 usará essa configuração para comparar saldo e mínimo
+(`saldo <= quantidadeMinima`). O schema e a migration inicial já contêm a
+tabela, a chave única do par e a restrição de quantidade não negativa.
+
+Os testes unitários do módulo e `test/estoques-minimos.e2e-spec.ts` cobrem
+isolamento por estoque, níveis de acesso, revogação, valores inválidos, zero,
+independência entre estoques e requisições concorrentes no PostgreSQL real.
 
 ## Variáveis de ambiente
 
