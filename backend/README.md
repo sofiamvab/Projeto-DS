@@ -58,11 +58,40 @@ npx prisma studio                       # abre o banco no navegador
 | --- | --- |
 | `GET /api/health` | healthcheck, sem login |
 | `GET /api/auth/eu` | usuário logado e seus papéis |
+| `GET /api/estoques`, `GET /api/estoques/:id` | lista e consulta estoques permitidos pelos grupos; admin vê todos |
+| `POST /api/estoques`, `PATCH /api/estoques/:id`, `DELETE /api/estoques/:id` | cria, altera/desativa e exclui estoques (só admin) |
 | `GET /api/usuarios`, `PATCH /api/usuarios/:id` | lista usuários (após o 1º login) e ativa/desativa (só admin) |
 | `GET/POST /api/grupos`, `GET/PATCH/DELETE /api/grupos/:id` | grupos (só admin) |
 | `PUT/DELETE /api/grupos/:id/membros/:usuarioId` | adiciona/remove membro (só admin) |
 | `PUT/DELETE /api/grupos/:id/permissoes/:estoqueId` | define (`GERENCIAR`/`CONSULTAR`) ou remove a permissão do grupo no estoque (só admin) |
 | `/api/docs` | documentação Swagger (botão **Authorize** para colar o token) |
+
+### Estoques (Frente 2)
+
+Para criar um estoque, envie `nome` e, opcionalmente, `descricao` e
+`localizacao` para `POST /api/estoques`. Ele é criado ativo. O `PATCH` aceita
+esses campos e `ativo`; para desativar sem perder o histórico, envie
+`{ "ativo": false }`. `descricao` e `localizacao` aceitam `null` para limpar
+o valor. Nomes vazios e campos desconhecidos são recusados (400); nomes
+duplicados respondem 409.
+
+Somente admin cria, altera e exclui estoques, mesmo que o usuário tenha
+`GERENCIAR`. Nas consultas, `CONSULTAR` e `GERENCIAR` permitem ler os estoques
+vinculados aos grupos do usuário. O papel global `gestor_consulta` sozinho
+não concede acesso a outros estoques. A lista não duplica estoques com mais
+de um grupo; quem não tem vínculo recebe `[]`. Consultar um ID inexistente
+ou sem permissão responde 404.
+
+A exclusão retorna 204; um estoque com bens, movimentações ou empréstimos
+vinculados não pode ser excluído (400). Nesse caso, use a desativação.
+A autorização de leitura está no próprio módulo de estoques, sem modificar
+o módulo de autenticação da Frente 1.
+
+Os testes em `test/estoques.e2e-spec.ts` exercitam o PostgreSQL real, validação,
+CRUD e isolamento entre grupos. Apenas a validação externa dos tokens é
+substituída por identidades de teste; guards e sincronização de usuários
+continuam reais. Os registros desses testes são identificados por execução
+e removidos ao final.
 
 ## Variáveis de ambiente
 
