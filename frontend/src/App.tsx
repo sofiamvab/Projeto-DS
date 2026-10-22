@@ -12,7 +12,6 @@ import { EmConstrucao } from './paginas/EmConstrucao';
 import { Movimentacoes } from './paginas/movimentacoes/Movimentacoes';
 import { UsuariosPermissoes } from './paginas/usuarios/UsuariosPermissoes';
 import { Tomadores } from './paginas/tomadores/Tomadores';
-import { Emprestimos } from './paginas/emprestimos/Emprestimos';
 
 // Telas prontas. Ao implementar a sua, acrescente uma linha aqui; as que
 // não estão no mapa mostram "em construção".
@@ -21,7 +20,6 @@ const PAGINAS: Record<string, (usuario: UsuarioLogado) => ReactNode> = {
   '/movimentacoes': () => <Movimentacoes />,
   '/usuarios': () => <UsuariosPermissoes />,
   '/tomadores': () => <Tomadores />,
-  '/emprestimos': () => <Emprestimos />,
 };
 
 function criarRotas(usuario: UsuarioLogado) {
