@@ -1,4 +1,9 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Tomador } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
@@ -7,7 +12,10 @@ import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
 export class TomadoresService {
   constructor(private prisma: PrismaService) {}
 
-  private mascararDado(dado: string | null, tipo: 'cpf' | 'telefone'): string | null {
+  private mascararDado(
+    dado: string | null,
+    tipo: 'cpf' | 'telefone',
+  ): string | null {
     if (!dado) return null;
     if (tipo === 'cpf' && dado.length >= 11) {
       return `***.${dado.substring(3, 6)}.${dado.substring(6, 9)}-**`;
@@ -18,7 +26,7 @@ export class TomadoresService {
     return dado;
   }
 
-  private aplicarMascara(tomador: any) {
+  private aplicarMascara(tomador: Tomador) {
     return {
       ...tomador,
       cpf: this.mascararDado(tomador.cpf, 'cpf'),
@@ -28,11 +36,15 @@ export class TomadoresService {
 
   async criar(dto: CriarTomadorDto) {
     if (dto.cpf) {
-      const existeCpf = await this.prisma.tomador.findUnique({ where: { cpf: dto.cpf } });
+      const existeCpf = await this.prisma.tomador.findUnique({
+        where: { cpf: dto.cpf },
+      });
       if (existeCpf) throw new ConflictException('CPF já cadastrado.');
     }
     if (dto.siape) {
-      const existeSiape = await this.prisma.tomador.findUnique({ where: { siape: dto.siape } });
+      const existeSiape = await this.prisma.tomador.findUnique({
+        where: { siape: dto.siape },
+      });
       if (existeSiape) throw new ConflictException('SIAPE já cadastrado.');
     }
     const tomador = await this.prisma.tomador.create({ data: dto });
@@ -41,7 +53,7 @@ export class TomadoresService {
 
   async listar() {
     const tomadores = await this.prisma.tomador.findMany();
-    return tomadores.map(t => this.aplicarMascara(t));
+    return tomadores.map((t) => this.aplicarMascara(t));
   }
 
   async buscarPorId(id: number) {
@@ -51,19 +63,29 @@ export class TomadoresService {
   }
 
   async atualizar(id: number, dto: AtualizarTomadorDto) {
-    const tomadorExistente = await this.prisma.tomador.findUnique({ where: { id } });
-    if (!tomadorExistente) throw new NotFoundException('Tomador não encontrado.');
+    const tomadorExistente = await this.prisma.tomador.findUnique({
+      where: { id },
+    });
+    if (!tomadorExistente)
+      throw new NotFoundException('Tomador não encontrado.');
 
     if (dto.cpf && dto.cpf !== tomadorExistente.cpf) {
-      const existeCpf = await this.prisma.tomador.findUnique({ where: { cpf: dto.cpf } });
+      const existeCpf = await this.prisma.tomador.findUnique({
+        where: { cpf: dto.cpf },
+      });
       if (existeCpf) throw new ConflictException('CPF já cadastrado.');
     }
     if (dto.siape && dto.siape !== tomadorExistente.siape) {
-      const existeSiape = await this.prisma.tomador.findUnique({ where: { siape: dto.siape } });
+      const existeSiape = await this.prisma.tomador.findUnique({
+        where: { siape: dto.siape },
+      });
       if (existeSiape) throw new ConflictException('SIAPE já cadastrado.');
     }
 
-    const tomador = await this.prisma.tomador.update({ where: { id }, data: dto });
+    const tomador = await this.prisma.tomador.update({
+      where: { id },
+      data: dto,
+    });
     return this.aplicarMascara(tomador);
   }
 

@@ -1,15 +1,33 @@
 import { api } from '../../api/cliente';
 
-export const buscarTomadores = async () => {
-  const { data } = await api.get('/api/tomadores');
-  return data;
-};
+export type TipoVinculo = 'ALUNO' | 'SERVIDOR' | 'CELETISTA_TERCEIRIZADO';
 
-export const criarTomador = async (tomador: any) => {
-  const { data } = await api.post('/api/tomadores', tomador);
-  return data;
-};
+// CPF e telefone já chegam mascarados pelo backend (LGPD).
+export interface Tomador {
+  id: number;
+  nome: string;
+  tipoVinculo: TipoVinculo;
+  cpf: string | null;
+  siape: string | null;
+  telefone: string | null;
+}
+
+export interface NovoTomador {
+  nome: string;
+  tipoVinculo: TipoVinculo;
+  cpf: string;
+  siape: string;
+  telefone: string;
+}
+
+export const buscarTomadores = () => api<Tomador[]>('/tomadores');
+
+export const criarTomador = (tomador: NovoTomador) =>
+  api<Tomador>('/tomadores', {
+    method: 'POST',
+    body: JSON.stringify(tomador),
+  });
 
 export const excluirTomador = async (id: number) => {
-  await api.delete(`/api/tomadores/${id}`);
+  await api(`/tomadores/${id}`, { method: 'DELETE' });
 };

@@ -1,5 +1,11 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
-import { TipoVinculo } from '@prisma/client';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
+import { TipoVinculo } from '../../../generated/prisma/client';
 
 export class CriarTomadorDto {
   @IsNotEmpty()
@@ -10,27 +16,31 @@ export class CriarTomadorDto {
   @IsEnum(TipoVinculo)
   tipoVinculo: TipoVinculo;
 
-  @ValidateIf(o => o.tipoVinculo !== TipoVinculo.ALUNO)
-  @IsNotEmpty({ message: 'Siape é obrigatório para servidores e terceirizados.' })
+  @ValidateIf((o: CriarTomadorDto) => o.tipoVinculo !== TipoVinculo.ALUNO)
+  @IsNotEmpty({
+    message: 'Siape é obrigatório para servidores e terceirizados.',
+  })
   @IsString()
   siape?: string;
 
-  @ValidateIf(o => o.tipoVinculo === TipoVinculo.ALUNO)
+  @ValidateIf((o: CriarTomadorDto) => o.tipoVinculo === TipoVinculo.ALUNO)
   @IsNotEmpty({ message: 'CPF é obrigatório para alunos.' })
   @IsString()
   cpf?: string;
 
-  @ValidateIf(o => o.tipoVinculo === TipoVinculo.ALUNO)
+  @ValidateIf((o: CriarTomadorDto) => o.tipoVinculo === TipoVinculo.ALUNO)
   @IsNotEmpty({ message: 'Curso é obrigatório para alunos.' })
   @IsString()
   curso?: string;
 
-  @ValidateIf(o => o.tipoVinculo !== TipoVinculo.ALUNO)
-  @IsNotEmpty({ message: 'Lotação é obrigatória para servidores e terceirizados.' })
+  @ValidateIf((o: CriarTomadorDto) => o.tipoVinculo !== TipoVinculo.ALUNO)
+  @IsNotEmpty({
+    message: 'Lotação é obrigatória para servidores e terceirizados.',
+  })
   @IsString()
   lotacao?: string;
 
-  @ValidateIf(o => o.tipoVinculo !== TipoVinculo.ALUNO)
+  @ValidateIf((o: CriarTomadorDto) => o.tipoVinculo !== TipoVinculo.ALUNO)
   @IsOptional()
   @IsString()
   cargo?: string;
