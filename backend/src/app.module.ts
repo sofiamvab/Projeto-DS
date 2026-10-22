@@ -10,6 +10,7 @@ import { MovimentacoesModule } from './modules/movimentacoes/movimentacoes.modul
 import { ProdutosModule } from './modules/produtos/produtos.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TomadoresModule } from './modules/tomadores/tomadores.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ProdutosModule,
     EstoquesMinimosModule,
     MovimentacoesModule,
+    TomadoresModule,
   ],
 })
 export class AppModule {}

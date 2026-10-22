@@ -79,6 +79,14 @@ export const TELAS: Tela[] = [
     perfis: ['admin'],
     frente: 5,
   },
+
+  {
+    caminho: '/tomadores',
+    titulo: 'Tomadores',
+    descricao: 'Cadastro de pessoas que podem retirar equipamentos',
+    perfis: ['admin', 'gestor'],
+    frente: 4,
+  },
 ];
 
 export function perfisDoUsuario(usuario: UsuarioLogado): Perfil[] {

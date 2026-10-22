@@ -10,12 +10,14 @@ import { perfisDoUsuario, podeVer, TELAS } from './navegacao/telas';
 import { Dashboard } from './paginas/Dashboard';
 import { EmConstrucao } from './paginas/EmConstrucao';
 import { UsuariosPermissoes } from './paginas/usuarios/UsuariosPermissoes';
+import { Tomadores } from './paginas/tomadores/Tomadores';
 
 // Telas prontas. Ao implementar a sua, acrescente uma linha aqui; as que
 // não estão no mapa mostram "em construção".
 const PAGINAS: Record<string, (usuario: UsuarioLogado) => ReactNode> = {
   '/': (usuario) => <Dashboard usuario={usuario} />,
   '/usuarios': () => <UsuariosPermissoes />,
+  '/tomadores': () => <Tomadores />,
 };
 
 function criarRotas(usuario: UsuarioLogado) {
