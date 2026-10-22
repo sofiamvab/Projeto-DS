@@ -18,7 +18,14 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   const usuarios: Record<string, number> = {};
   // Produtos de consumo comuns, de água mineral e um patrimonial.
   const produto: Record<
-    'papel' | 'cafe' | 'agua' | 'clips' | 'grampo' | 'notebook',
+    | 'papel'
+    | 'cafe'
+    | 'agua'
+    | 'clips'
+    | 'grampo'
+    | 'fita'
+    | 'cola'
+    | 'notebook',
     number
   > = {
     papel: 0,
@@ -26,6 +33,8 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
     agua: 0,
     clips: 0,
     grampo: 0,
+    fita: 0,
+    cola: 0,
     notebook: 0,
   };
   const perfis = ['admin', 'gestor-a', 'consulta-a', 'sem-grupo'];
@@ -120,6 +129,8 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
       ['agua', 'Galão 20L', agua.id, 'CONSUMO'],
       ['clips', 'Clips', expediente.id, 'CONSUMO'],
       ['grampo', 'Grampo', expediente.id, 'CONSUMO'],
+      ['fita', 'Fita adesiva', expediente.id, 'CONSUMO'],
+      ['cola', 'Cola', expediente.id, 'CONSUMO'],
       ['notebook', 'Notebook', expediente.id, 'PATRIMONIAL'],
     ] as const) {
       const criado = await prisma.produto.create({
@@ -152,6 +163,9 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   afterAll(async () => {
     if (prisma) {
       await prisma.movimentacao.deleteMany({
+        where: { produtoId: { in: Object.values(produto) } },
+      });
+      await prisma.estoqueMinimo.deleteMany({
         where: { produtoId: { in: Object.values(produto) } },
       });
       await prisma.produto.deleteMany({
@@ -697,6 +711,140 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
       }).expect(201);
       await estornar('gestor-a', estoques[0], idDe(depois)).expect(201);
       expect(await saldo(estoques[0], produto.grampo)).toBe(1);
+    });
+  });
+
+  describe('alerta de estoque baixo', () => {
+    type Alerta = {
+      estoque: { id: number };
+      produto: { id: number };
+      saldo: number;
+      quantidadeMinima: number;
+      falta: number;
+    };
+    // Só os alertas deste teste: o banco de desenvolvimento pode ter outros.
+    const alertas = async (perfil: string, estoqueId?: number) => {
+      const resposta = await consultar(
+        perfil,
+        estoqueId === undefined
+          ? '/api/alertas'
+          : `/api/estoques/${estoqueId}/alertas`,
+      ).expect(200);
+      return (resposta.body as Alerta[]).filter((a) =>
+        [produto.fita, produto.cola].includes(a.produto.id),
+      );
+    };
+
+    beforeAll(async () => {
+      await prisma.estoqueMinimo.createMany({
+        data: [
+          {
+            estoqueId: estoques[0],
+            produtoId: produto.fita,
+            quantidadeMinima: 5,
+          },
+          {
+            estoqueId: estoques[1],
+            produtoId: produto.fita,
+            quantidadeMinima: 1,
+          },
+          {
+            estoqueId: estoques[0],
+            produtoId: produto.cola,
+            quantidadeMinima: 3,
+          },
+        ],
+      });
+    });
+
+    it('alerta produto com mínimo que nunca teve entrada', async () => {
+      expect(await alertas('consulta-a', estoques[0])).toEqual([
+        expect.objectContaining({
+          produto: expect.objectContaining({ id: produto.fita }) as object,
+          saldo: 0,
+          quantidadeMinima: 5,
+          falta: 5,
+        }),
+        expect.objectContaining({
+          produto: expect.objectContaining({ id: produto.cola }) as object,
+          falta: 3,
+        }),
+      ]);
+    });
+
+    it('acompanha o saldo: sai do alerta acima do mínimo e volta ao atingi-lo', async () => {
+      await registrar('gestor-a', 'entradas', estoques[0], {
+        produtoId: produto.fita,
+        quantidade: 7,
+      }).expect(201);
+      expect(
+        (await alertas('admin', estoques[0])).map((a) => a.produto.id),
+      ).toEqual([produto.cola]);
+
+      await registrar('gestor-a', 'saidas', estoques[0], {
+        produtoId: produto.fita,
+        quantidade: 2,
+      }).expect(201);
+      expect(await alertas('admin', estoques[0])).toEqual([
+        expect.objectContaining({
+          produto: expect.objectContaining({ id: produto.cola }) as object,
+        }),
+        // Saldo igual ao mínimo já é baixo.
+        expect.objectContaining({
+          produto: expect.objectContaining({ id: produto.fita }) as object,
+          saldo: 5,
+          falta: 0,
+        }),
+      ]);
+
+      const saldos = await consultar(
+        'consulta-a',
+        `/api/estoques/${estoques[0]}/saldos?busca=Fita adesiva ${sufixo}`,
+      ).expect(200);
+      expect(saldos.body).toEqual([
+        expect.objectContaining({
+          saldo: 5,
+          quantidadeMinima: 5,
+          estoqueBaixo: true,
+        }),
+      ]);
+    });
+
+    it('a visão geral junta só os estoques que o usuário pode ver', async () => {
+      const doAdmin = await alertas('admin');
+      expect(doAdmin.map((a) => [a.estoque.id, a.produto.id])).toEqual(
+        expect.arrayContaining([
+          [estoques[0], produto.fita],
+          [estoques[1], produto.fita],
+          [estoques[0], produto.cola],
+        ]),
+      );
+      expect(
+        (await alertas('gestor-a')).every((a) => a.estoque.id === estoques[0]),
+      ).toBe(true);
+      expect(await alertas('sem-grupo')).toEqual([]);
+      await consultar(
+        'sem-grupo',
+        `/api/estoques/${estoques[0]}/alertas`,
+      ).expect(404);
+      await api().get('/api/alertas').expect(401);
+    });
+
+    it('produto desativado sai do alerta', async () => {
+      await prisma.produto.update({
+        where: { id: produto.cola },
+        data: { ativo: false },
+      });
+      try {
+        expect(
+          (await alertas('admin', estoques[0])).map((a) => a.produto.id),
+        ).not.toContain(produto.cola);
+      } finally {
+        await prisma.produto.update({
+          where: { id: produto.cola },
+          data: { ativo: true },
+        });
+      }
     });
   });
 });

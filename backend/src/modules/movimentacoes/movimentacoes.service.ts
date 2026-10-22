@@ -296,10 +296,21 @@ export class MovimentacoesService {
       orderBy: [{ descricao: 'asc' }, { id: 'asc' }],
       select: { ...PRODUTO_RESUMO, ativo: true, categoria: true },
     });
-    return produtos.map((produto) => ({
-      produto,
-      saldo: saldos.get(produto.id) ?? 0,
-    }));
+    const minimos = await this.prisma.estoqueMinimo.findMany({
+      where: { estoqueId, produtoId: { in: produtos.map((p) => p.id) } },
+      select: { produtoId: true, quantidadeMinima: true },
+    });
+    const minimoPorProduto = new Map(
+      minimos.map((m) => [m.produtoId, m.quantidadeMinima]),
+    );
+    return produtos.map((produto) => {
+      const saldo = saldos.get(produto.id) ?? 0;
+      return {
+        produto,
+        saldo,
+        ...situacaoDoMinimo(saldo, minimoPorProduto.get(produto.id)),
+      };
+    });
   }
 
   async buscarSaldo(
@@ -326,7 +337,78 @@ export class MovimentacoesService {
     }
     // Produto nunca movimentado neste estoque tem saldo zero, não 404.
     const saldo = await this.calcularSaldo(this.prisma, produtoId, estoqueId);
-    return { produto: resumo, saldo };
+    const minimo = await this.prisma.estoqueMinimo.findUnique({
+      where: { produtoId_estoqueId: { produtoId, estoqueId } },
+      select: { quantidadeMinima: true },
+    });
+    return {
+      produto: resumo,
+      saldo,
+      ...situacaoDoMinimo(saldo, minimo?.quantidadeMinima),
+    };
+  }
+
+  // Alerta de estoque baixo (ESCOPO 5.6): saldo ≤ mínimo, calculado na
+  // consulta. Parte dos mínimos configurados, para incluir também produtos
+  // que nunca tiveram entrada.
+  async listarAlertas(estoqueId: number, usuario: UsuarioAutenticado) {
+    await this.garantirConsulta(usuario, estoqueId);
+    return this.calcularAlertas({ id: estoqueId });
+  }
+
+  // Todos os estoques que o usuário pode ver (dashboard).
+  listarAlertasVisiveis(usuario: UsuarioAutenticado) {
+    return this.calcularAlertas(this.permissoes.estoquesVisiveis(usuario));
+  }
+
+  private async calcularAlertas(estoques: Prisma.EstoqueWhereInput) {
+    // Desativados ficam de fora; o mínimo de patrimonial depende dos bens.
+    const minimos = await this.prisma.estoqueMinimo.findMany({
+      where: {
+        estoque: { ...estoques, ativo: true },
+        produto: { ativo: true, tipoControle: TipoControle.CONSUMO },
+      },
+      include: {
+        produto: { select: PRODUTO_RESUMO },
+        estoque: { select: ESTOQUE_RESUMO },
+      },
+    });
+
+    const produtosPorEstoque = new Map<number, number[]>();
+    for (const minimo of minimos) {
+      const ids = produtosPorEstoque.get(minimo.estoqueId) ?? [];
+      ids.push(minimo.produtoId);
+      produtosPorEstoque.set(minimo.estoqueId, ids);
+    }
+    const saldosPorEstoque = new Map<number, Map<number, number>>();
+    for (const [estoqueId, produtoIds] of produtosPorEstoque) {
+      saldosPorEstoque.set(
+        estoqueId,
+        await this.calcularSaldos(this.prisma, estoqueId, {
+          produtoId: { in: produtoIds },
+        }),
+      );
+    }
+
+    return minimos
+      .map((minimo) => {
+        const saldo =
+          saldosPorEstoque.get(minimo.estoqueId)?.get(minimo.produtoId) ?? 0;
+        return {
+          estoque: minimo.estoque,
+          produto: minimo.produto,
+          saldo,
+          quantidadeMinima: minimo.quantidadeMinima,
+          falta: minimo.quantidadeMinima - saldo,
+        };
+      })
+      .filter((alerta) => alerta.saldo <= alerta.quantidadeMinima)
+      .sort(
+        (a, b) =>
+          b.falta - a.falta ||
+          a.produto.descricao.localeCompare(b.produto.descricao, 'pt-BR') ||
+          a.estoque.nome.localeCompare(b.estoque.nome, 'pt-BR'),
+      );
   }
 
   async listarMovimentacoes(
@@ -563,6 +645,14 @@ export class MovimentacoesService {
       );
     }
   }
+}
+
+// Etiqueta "Baixo" da listagem de produtos (ESCOPO 5.6).
+function situacaoDoMinimo(saldo: number, quantidadeMinima?: number) {
+  return {
+    quantidadeMinima: quantidadeMinima ?? null,
+    estoqueBaixo: quantidadeMinima !== undefined && saldo <= quantidadeMinima,
+  };
 }
 
 function validarDataHora(dataHora?: string) {

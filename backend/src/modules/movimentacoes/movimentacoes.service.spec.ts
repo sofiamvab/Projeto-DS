@@ -15,6 +15,7 @@ describe('MovimentacoesService', () => {
     $transaction: jest.Mock;
     estoque: { findUnique: jest.Mock; count: jest.Mock };
     produto: { findUnique: jest.Mock; findMany: jest.Mock };
+    estoqueMinimo: { findUnique: jest.Mock; findMany: jest.Mock };
     movimentacao: {
       groupBy: jest.Mock;
       create: jest.Mock;
@@ -24,6 +25,7 @@ describe('MovimentacoesService', () => {
     };
   };
   let verificar: jest.Mock;
+  let estoquesVisiveis: jest.Mock;
   let service: MovimentacoesService;
   const usuario: UsuarioAutenticado = {
     id: 7,
@@ -63,6 +65,10 @@ describe('MovimentacoesService', () => {
         findUnique: jest.fn().mockResolvedValue(papelA4),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      estoqueMinimo: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       movimentacao: {
         groupBy: jest.fn().mockResolvedValue([]),
         findMany: jest.fn().mockResolvedValue([]),
@@ -81,9 +87,10 @@ describe('MovimentacoesService', () => {
         Array.isArray(arg) ? Promise.all(arg) : arg(prisma),
     );
     verificar = jest.fn().mockResolvedValue(undefined);
+    estoquesVisiveis = jest.fn().mockReturnValue({});
     service = new MovimentacoesService(
       prisma as unknown as PrismaService,
-      { verificar } as unknown as PermissoesEstoqueService,
+      { verificar, estoquesVisiveis } as unknown as PermissoesEstoqueService,
     );
   });
 
@@ -357,11 +364,37 @@ describe('MovimentacoesService', () => {
         { id: 8, descricao: 'Copo' },
         { id: 3, descricao: 'Papel A4' },
       ]);
-      await expect(service.listarSaldos(2, {}, usuario)).resolves.toEqual([
-        { produto: { id: 5, descricao: 'Café' }, saldo: 0 },
-        { produto: { id: 8, descricao: 'Copo' }, saldo: 7 },
-        { produto: { id: 3, descricao: 'Papel A4' }, saldo: 6 },
+      prisma.estoqueMinimo.findMany.mockResolvedValue([
+        { produtoId: 5, quantidadeMinima: 1 },
+        { produtoId: 3, quantidadeMinima: 6 },
       ]);
+      await expect(service.listarSaldos(2, {}, usuario)).resolves.toEqual([
+        {
+          produto: { id: 5, descricao: 'Café' },
+          saldo: 0,
+          quantidadeMinima: 1,
+          estoqueBaixo: true,
+        },
+        // Sem mínimo configurado, nunca fica "Baixo".
+        {
+          produto: { id: 8, descricao: 'Copo' },
+          saldo: 7,
+          quantidadeMinima: null,
+          estoqueBaixo: false,
+        },
+        // Saldo igual ao mínimo já é baixo (≤).
+        {
+          produto: { id: 3, descricao: 'Papel A4' },
+          saldo: 6,
+          quantidadeMinima: 6,
+          estoqueBaixo: true,
+        },
+      ]);
+      expect(prisma.estoqueMinimo.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { estoqueId: 2, produtoId: { in: [5, 8, 3] } },
+        }),
+      );
       expect(verificar).toHaveBeenCalledWith(usuario, 2, 'CONSULTAR');
       expect(prisma.movimentacao.groupBy).toHaveBeenCalledTimes(2);
       expect(prisma.produto.findMany).toHaveBeenCalledWith(
@@ -412,7 +445,26 @@ describe('MovimentacoesService', () => {
           categoria: { nome: 'Expediente' },
         },
         saldo: 0,
+        quantidadeMinima: null,
+        estoqueBaixo: false,
       });
+    });
+
+    it('marca estoque baixo pelo mínimo deste estoque', async () => {
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 4 }]);
+      prisma.estoqueMinimo.findUnique.mockResolvedValue({
+        quantidadeMinima: 5,
+      });
+      await expect(service.buscarSaldo(2, 3, usuario)).resolves.toMatchObject({
+        saldo: 4,
+        quantidadeMinima: 5,
+        estoqueBaixo: true,
+      });
+      expect(prisma.estoqueMinimo.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { produtoId_estoqueId: { produtoId: 3, estoqueId: 2 } },
+        }),
+      );
     });
 
     it('recusa produto patrimonial e responde 404 para produto inexistente', async () => {
@@ -769,6 +821,112 @@ describe('MovimentacoesService', () => {
         tipo: 'SAIDA',
       });
       await expect(estornar()).resolves.toMatchObject({ tipo: 'ESTORNO' });
+      expect(prisma.movimentacao.groupBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('alertas', () => {
+    const minimo = (
+      estoqueId: number,
+      produtoId: number,
+      descricao: string,
+      quantidadeMinima: number,
+    ) => ({
+      estoqueId,
+      produtoId,
+      quantidadeMinima,
+      estoque: { id: estoqueId, nome: `Estoque ${estoqueId}` },
+      produto: { id: produtoId, descricao },
+    });
+    // Entradas por estoque e produto; responde só à consulta por tipo.
+    function simularPorEstoque(
+      entradas: Record<number, Record<number, number>>,
+    ) {
+      prisma.movimentacao.groupBy.mockImplementation(
+        ({ by, where }: { by: string[]; where: { estoqueId?: number } }) =>
+          by.includes('tipo') && where.estoqueId !== undefined
+            ? Object.entries(entradas[where.estoqueId] ?? {}).map(
+                ([produtoId, quantidade]) => ({
+                  produtoId: Number(produtoId),
+                  tipo: 'ENTRADA',
+                  _sum: { quantidade },
+                }),
+              )
+            : [],
+      );
+    }
+
+    it('lista saldo ≤ mínimo, do mais crítico ao menos, incluindo nunca movimentados', async () => {
+      prisma.estoqueMinimo.findMany.mockResolvedValue([
+        minimo(2, 3, 'Papel A4', 10),
+        minimo(2, 5, 'Café', 4),
+        minimo(2, 8, 'Copo', 2),
+        minimo(2, 9, 'Clips', 0),
+      ]);
+      simularPorEstoque({ 2: { 3: 4, 5: 4, 8: 3, 9: 0 } });
+      const alertas = await service.listarAlertas(2, usuario);
+      expect(
+        alertas.map((a) => [a.produto.descricao, a.saldo, a.falta]),
+      ).toEqual([
+        ['Papel A4', 4, 6],
+        // Empate em zero: ordem alfabética.
+        ['Café', 4, 0],
+        // Mínimo zero só alerta quando esgota (nunca teve entrada).
+        ['Clips', 0, 0],
+      ]);
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'CONSULTAR');
+    });
+
+    it('ignora estoques e produtos desativados e produtos patrimoniais', async () => {
+      await service.listarAlertas(2, usuario);
+      expect(prisma.estoqueMinimo.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            estoque: { id: 2, ativo: true },
+            produto: { ativo: true, tipoControle: 'CONSUMO' },
+          },
+        }),
+      );
+    });
+
+    it('responde 404 para estoque inexistente', async () => {
+      prisma.estoque.count.mockResolvedValue(0);
+      await expect(service.listarAlertas(2, usuario)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.estoqueMinimo.findMany).not.toHaveBeenCalled();
+    });
+
+    it('junta os estoques visíveis, calculando cada saldo no seu estoque', async () => {
+      const visiveis = { permissoes: { some: {} } };
+      estoquesVisiveis.mockReturnValue(visiveis);
+      prisma.estoqueMinimo.findMany.mockResolvedValue([
+        minimo(2, 3, 'Papel A4', 5),
+        minimo(4, 3, 'Papel A4', 5),
+      ]);
+      simularPorEstoque({ 2: { 3: 9 }, 4: { 3: 1 } });
+      const alertas = await service.listarAlertasVisiveis(usuario);
+      expect(alertas).toEqual([
+        {
+          estoque: { id: 4, nome: 'Estoque 4' },
+          produto: { id: 3, descricao: 'Papel A4' },
+          saldo: 1,
+          quantidadeMinima: 5,
+          falta: 4,
+        },
+      ]);
+      expect(estoquesVisiveis).toHaveBeenCalledWith(usuario);
+      expect(prisma.estoqueMinimo.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            estoque: { ...visiveis, ativo: true },
+          }) as object,
+        }),
+      );
+    });
+
+    it('sem mínimos configurados não consulta saldos', async () => {
+      await expect(service.listarAlertasVisiveis(usuario)).resolves.toEqual([]);
       expect(prisma.movimentacao.groupBy).not.toHaveBeenCalled();
     });
   });
