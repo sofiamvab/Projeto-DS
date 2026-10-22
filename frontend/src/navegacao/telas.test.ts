@@ -24,7 +24,7 @@ describe('menu por perfil (ESCOPO, seção 7)', () => {
       gerenciaEstoques: true,
       consultaEstoques: true,
     });
-    expect(titulos(admin)).toHaveLength(9);
+    expect(titulos(admin)).toHaveLength(10);
   });
 
   it('gestor de estoque vê as telas de operação, sem relatórios e administração', () => {
@@ -35,6 +35,7 @@ describe('menu por perfil (ESCOPO, seção 7)', () => {
       'Movimentações',
       'Empréstimos',
       'Termos de Responsabilidade',
+      'Tomadores',
     ]);
   });
 

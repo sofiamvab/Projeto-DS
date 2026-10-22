@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { TomadoresService } from './tomadores.service';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
@@ -23,7 +32,10 @@ export class TomadoresController {
   }
 
   @Patch(':id')
-  atualizar(@Param('id', ParseIntPipe) id: number, @Body() atualizarTomadorDto: AtualizarTomadorDto) {
+  atualizar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() atualizarTomadorDto: AtualizarTomadorDto,
+  ) {
     return this.tomadoresService.atualizar(id, atualizarTomadorDto);
   }
 
