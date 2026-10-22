@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Emprestimo } from '@prisma/client';
-import * as PDFDocument from 'pdfkit';
+import type { Emprestimo } from '../../generated/prisma/client';
+import PDFDocument from 'pdfkit';
 
 @Injectable()
 export class TermosService {

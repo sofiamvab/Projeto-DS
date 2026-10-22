@@ -7,6 +7,10 @@ export default function Termos() {
   const [emprestimoId, setEmprestimoId] = useState<string>('');
   const [ficheiro, setFicheiro] = useState<File | null>(null);
 
+  const mutationPdf = useMutation({
+    mutationFn: () => baixarPdfTermo(Number(emprestimoId)),
+  });
+
   const mutationUpload = useMutation({
     mutationFn: () => enviarTermoAssinado(Number(emprestimoId), ficheiro!),
     onSuccess: () => {
@@ -44,13 +48,14 @@ export default function Termos() {
             />
             <button
               type="button"
-              onClick={() => baixarPdfTermo(Number(emprestimoId))}
-              disabled={!emprestimoId}
+              onClick={() => mutationPdf.mutate()}
+              disabled={!emprestimoId || mutationPdf.isPending}
               className="bg-blue-600 text-white px-4 py-2 rounded disabled:bg-gray-400"
             >
               Transferir PDF
             </button>
           </div>
+          <MensagemErro erro={mutationPdf.error} />
         </div>
 
         <div className="bg-white p-6 shadow rounded">
@@ -82,9 +87,7 @@ export default function Termos() {
                 ? 'A Enviar...'
                 : 'Submeter Termo Assinado'}
             </button>
-            {mutationUpload.isError && (
-              <MensagemErro mensagem="Erro ao enviar o ficheiro." />
-            )}
+            <MensagemErro erro={mutationUpload.error} />
           </form>
         </div>
       </div>

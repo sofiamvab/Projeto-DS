@@ -17,7 +17,10 @@ export async function api<T>(caminho: string, opcoes: RequestInit = {}) {
   const resposta = await fetch(`/api${caminho}`, {
     ...opcoes,
     headers: {
-      'Content-Type': 'application/json',
+      // FormData (upload) precisa que o navegador defina o Content-Type.
+      ...(opcoes.body instanceof FormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...opcoes.headers,
     },
