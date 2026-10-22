@@ -9,6 +9,7 @@ import { Layout } from './layout/Layout';
 import { perfisDoUsuario, podeVer, TELAS } from './navegacao/telas';
 import { Dashboard } from './paginas/Dashboard';
 import { EmConstrucao } from './paginas/EmConstrucao';
+import { Movimentacoes } from './paginas/movimentacoes/Movimentacoes';
 import { UsuariosPermissoes } from './paginas/usuarios/UsuariosPermissoes';
 import { Tomadores } from './paginas/tomadores/Tomadores';
 
@@ -16,6 +17,7 @@ import { Tomadores } from './paginas/tomadores/Tomadores';
 // não estão no mapa mostram "em construção".
 const PAGINAS: Record<string, (usuario: UsuarioLogado) => ReactNode> = {
   '/': (usuario) => <Dashboard usuario={usuario} />,
+  '/movimentacoes': () => <Movimentacoes />,
   '/usuarios': () => <UsuariosPermissoes />,
   '/tomadores': () => <Tomadores />,
 };

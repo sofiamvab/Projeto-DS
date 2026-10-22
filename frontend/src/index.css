@@ -431,6 +431,29 @@ select {
   font-size: 13px;
 }
 
+/* Filtros e paginação das listagens */
+.filtros {
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+.filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+.paginacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.card.formulario {
+  margin-top: 18px;
+}
+
 @media (max-width: 900px) {
   .grade-2 {
     grid-template-columns: 1fr;
