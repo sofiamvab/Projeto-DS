@@ -3,7 +3,9 @@ import type { Movimentacao } from './api';
 import {
   descreverItem,
   formatarDataHora,
+  montarCorpo,
   podeEstornar,
+  previaContagem,
   rotuloDoTipo,
 } from './formatar';
 
@@ -133,5 +135,79 @@ describe('podeEstornar', () => {
 
   it('transferência recebida só se estorna pela origem', () => {
     expect(podeEstornar(transferencia, LAB)).toBe(false);
+  });
+});
+
+describe('previaContagem', () => {
+  it('mostra a diferença com sinal, ou que bate com o saldo', () => {
+    expect(previaContagem(17, 20)).toBe(
+      'Saldo 20 → contado 17: diferença de -3.',
+    );
+    expect(previaContagem(22, 20)).toBe(
+      'Saldo 20 → contado 22: diferença de +2.',
+    );
+    expect(previaContagem(20, 20)).toBe('Bate com o saldo (20).');
+  });
+});
+
+describe('montarCorpo', () => {
+  const campos = {
+    produtoId: '3',
+    quantidade: '10',
+    dataHora: '',
+    observacao: '  ',
+    notaFiscal: '',
+    fornecedor: '',
+    estoqueDestinoId: '4',
+  };
+
+  it('converte números e omite opcionais vazios', () => {
+    expect(montarCorpo('saidas', campos)).toEqual({
+      produtoId: 3,
+      quantidade: 10,
+    });
+  });
+
+  it('envia a data informada no fuso de Recife', () => {
+    expect(
+      montarCorpo('saidas', { ...campos, dataHora: '2026-10-21T14:30' }),
+    ).toEqual({
+      produtoId: 3,
+      quantidade: 10,
+      dataHora: '2026-10-21T14:30:00-03:00',
+    });
+  });
+
+  it('só envia os campos que cada rota aceita', () => {
+    const preenchido = {
+      ...campos,
+      dataHora: '2026-10-21T14:30',
+      observacao: ' Compra ',
+      notaFiscal: '123',
+      fornecedor: 'Distribuidora',
+    };
+    expect(montarCorpo('entradas', preenchido)).toEqual({
+      produtoId: 3,
+      quantidade: 10,
+      dataHora: '2026-10-21T14:30:00-03:00',
+      observacao: 'Compra',
+      notaFiscal: '123',
+      fornecedor: 'Distribuidora',
+    });
+    // Saída não tem nota fiscal nem destino.
+    expect(montarCorpo('saidas', preenchido)).not.toHaveProperty('notaFiscal');
+    // Contagem: quantidade vira quantidadeContada e não tem data.
+    expect(montarCorpo('contagens', preenchido)).toEqual({
+      produtoId: 3,
+      quantidadeContada: 10,
+      observacao: 'Compra',
+    });
+    expect(montarCorpo('transferencias', preenchido)).toEqual({
+      produtoId: 3,
+      quantidade: 10,
+      estoqueDestinoId: 4,
+      dataHora: '2026-10-21T14:30:00-03:00',
+      observacao: 'Compra',
+    });
   });
 });

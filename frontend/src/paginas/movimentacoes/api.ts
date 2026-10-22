@@ -86,8 +86,70 @@ export const useMovimentacoes = (
     placeholderData: (anterior) => anterior,
   });
 
-export const useEstornar = () => {
+// Toda movimentação muda o histórico, os saldos (inclusive do destino de uma
+// transferência) e os alertas de estoque baixo.
+function useAtualizarAposMovimentar() {
   const cliente = useQueryClient();
+  return async () => {
+    for (const chave of ['movimentacoes', 'saldos', 'alertas']) {
+      await cliente.invalidateQueries({ queryKey: [chave] });
+    }
+  };
+}
+
+export interface ProdutoResumo {
+  id: number;
+  codigo: string | null;
+  descricao: string;
+  unidade: string;
+}
+
+// Catálogo compartilhado (Frente 2): só consumo é movimentado por quantidade.
+export const useProdutosConsumo = () =>
+  useQuery({
+    queryKey: ['produtos', 'consumo-ativos'],
+    queryFn: () =>
+      api<ProdutoResumo[]>('/produtos?tipoControle=CONSUMO&ativo=true'),
+  });
+
+export interface Saldo {
+  saldo: number;
+  quantidadeMinima: number | null;
+  estoqueBaixo: boolean;
+}
+
+export const useSaldo = (estoqueId: number, produtoId: number | undefined) =>
+  useQuery({
+    queryKey: ['saldos', estoqueId, produtoId],
+    queryFn: () => api<Saldo>(`/estoques/${estoqueId}/saldos/${produtoId}`),
+    enabled: produtoId !== undefined,
+  });
+
+export type TipoFormulario =
+  'entradas' | 'saidas' | 'contagens' | 'transferencias';
+
+export const useRegistrar = () => {
+  const atualizar = useAtualizarAposMovimentar();
+  return useMutation({
+    mutationFn: ({
+      estoqueId,
+      tipo,
+      corpo,
+    }: {
+      estoqueId: number;
+      tipo: TipoFormulario;
+      corpo: object;
+    }) =>
+      api<Movimentacao>(`/estoques/${estoqueId}/movimentacoes/${tipo}`, {
+        method: 'POST',
+        body: JSON.stringify(corpo),
+      }),
+    onSuccess: atualizar,
+  });
+};
+
+export const useEstornar = () => {
+  const atualizar = useAtualizarAposMovimentar();
   return useMutation({
     mutationFn: ({
       estoqueId,
@@ -102,10 +164,6 @@ export const useEstornar = () => {
         method: 'POST',
         body: JSON.stringify({ motivo }),
       }),
-    // O estorno muda o histórico e os saldos (inclusive do destino).
-    onSuccess: async () => {
-      await cliente.invalidateQueries({ queryKey: ['movimentacoes'] });
-      await cliente.invalidateQueries({ queryKey: ['saldos'] });
-    },
+    onSuccess: atualizar,
   });
 };
