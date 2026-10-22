@@ -10,10 +10,10 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { TermosService } from './termos.service';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
-import { Emprestimo } from '@prisma/client';
+import type { Emprestimo } from '../../generated/prisma/client';
 
 @Controller('termos')
 export class TermosController {
@@ -45,7 +45,7 @@ export class TermosController {
             Date.now() + '-' + Math.round(Math.random() * 1e9);
           cb(
             null,
-            `termo-${req.params.id}-${uniqueSuffix}${extname(file.originalname)}`,
+            `termo-${String(req.params.id)}-${uniqueSuffix}${extname(file.originalname)}`,
           );
         },
       }),

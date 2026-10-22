@@ -11,11 +11,7 @@ import { MensagemErro } from '../../componentes/MensagemErro';
 
 export function Tomadores() {
   const queryClient = useQueryClient();
-<<<<<<< HEAD
-  const [novoTomador, setNovoTomador] = useState({
-=======
   const [novoTomador, setNovoTomador] = useState<NovoTomador>({
->>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
     nome: '',
     tipoVinculo: 'SERVIDOR',
     cpf: '',
@@ -72,14 +68,10 @@ export function Tomadores() {
           className="border p-2 rounded"
           value={novoTomador.tipoVinculo}
           onChange={(e) =>
-<<<<<<< HEAD
-            setNovoTomador({ ...novoTomador, tipoVinculo: e.target.value })
-=======
             setNovoTomador({
               ...novoTomador,
               tipoVinculo: e.target.value as TipoVinculo,
             })
->>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
           }
         >
           <option value="SERVIDOR">Servidor</option>
