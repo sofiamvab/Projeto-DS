@@ -29,5 +29,9 @@ export const criarTomador = (tomador: NovoTomador) =>
   });
 
 export const excluirTomador = async (id: number) => {
+<<<<<<< HEAD
+  await api.delete(`/api/tomadores/${id}`);
+=======
   await api(`/tomadores/${id}`, { method: 'DELETE' });
+>>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
 };
