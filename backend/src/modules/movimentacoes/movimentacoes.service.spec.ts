@@ -19,6 +19,7 @@ describe('MovimentacoesService', () => {
       groupBy: jest.Mock;
       create: jest.Mock;
       findMany: jest.Mock;
+      findFirst: jest.Mock;
       count: jest.Mock;
     };
   };
@@ -65,6 +66,7 @@ describe('MovimentacoesService', () => {
       movimentacao: {
         groupBy: jest.fn().mockResolvedValue([]),
         findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockImplementation(({ data }: { data: object }) => ({
           id: 1,
@@ -105,7 +107,9 @@ describe('MovimentacoesService', () => {
         ),
       ).resolves.toBe(40);
       expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { produtoId: 3, estoqueId: 2 } }),
+        expect.objectContaining({
+          where: { produtoId: 3, estoqueId: 2, estorno: { is: null } },
+        }),
       );
       expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -113,6 +117,7 @@ describe('MovimentacoesService', () => {
             produtoId: 3,
             estoqueDestinoId: 2,
             tipo: 'TRANSFERENCIA',
+            estorno: { is: null },
           },
         }),
       );
@@ -240,13 +245,23 @@ describe('MovimentacoesService', () => {
       expect(data).toMatchObject({ notaFiscal: null, fornecedor: null });
     });
 
-    it('converte conflito de serialização em 409', async () => {
-      prisma.$transaction.mockRejectedValue(
+    it.each([
+      [
+        'numa consulta (P2034)',
         new Prisma.PrismaClientKnownRequestError('conflito', {
           code: 'P2034',
           clientVersion: 'teste',
         }),
-      );
+      ],
+      [
+        'no COMMIT (erro do driver adapter)',
+        Object.assign(new Error('TransactionWriteConflict'), {
+          name: 'DriverAdapterError',
+          cause: { kind: 'TransactionWriteConflict', originalCode: '40001' },
+        }),
+      ],
+    ])('converte conflito de serialização %s em 409', async (_caso, erro) => {
+      prisma.$transaction.mockRejectedValue(erro);
       await expect(
         service.registrarSaida(2, { produtoId: 3, quantidade: 1 }, usuario),
       ).rejects.toThrow(
@@ -254,6 +269,17 @@ describe('MovimentacoesService', () => {
           'O saldo foi alterado durante a operação. Tente novamente.',
         ),
       );
+    });
+
+    it('não esconde outros erros do driver adapter', async () => {
+      const erro = Object.assign(new Error('falhou'), {
+        name: 'DriverAdapterError',
+        cause: { kind: 'DatabaseNotReachable' },
+      });
+      prisma.$transaction.mockRejectedValue(erro);
+      await expect(
+        service.registrarSaida(2, { produtoId: 3, quantidade: 1 }, usuario),
+      ).rejects.toBe(erro);
     });
   });
 
@@ -353,6 +379,7 @@ describe('MovimentacoesService', () => {
         expect.objectContaining({
           where: {
             estoqueId: 2,
+            estorno: { is: null },
             produto: {
               tipoControle: 'CONSUMO',
               categoriaId: 4,
@@ -420,6 +447,7 @@ describe('MovimentacoesService', () => {
       expect(filtroUsado().OR).toEqual([
         { estoqueId: 2 },
         { estoqueDestinoId: 2 },
+        { movimentacaoEstornada: { estoqueDestinoId: 2 } },
       ]);
       expect(prisma.movimentacao.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -602,6 +630,146 @@ describe('MovimentacoesService', () => {
           'Estoque de destino desativado não recebe movimentações.',
         ),
       );
+    });
+  });
+  describe('estornar', () => {
+    const entrada = {
+      id: 10,
+      tipo: 'ENTRADA',
+      produtoId: 3,
+      estoqueId: 2,
+      estoqueDestinoId: null,
+      quantidade: 5,
+      estorno: null,
+      produto: { id: 3, unidade: 'resma' },
+    };
+    const transferencia = {
+      ...entrada,
+      tipo: 'TRANSFERENCIA',
+      estoqueDestinoId: 4,
+    };
+    const estornar = () =>
+      service.estornar(2, 10, { motivo: 'Digitado errado' }, usuario);
+
+    it('cria um ESTORNO apontando para a original, sem alterá-la', async () => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce(entrada);
+      simular([{ produtoId: 3, tipo: 'ENTRADA', quantidade: 5 }]);
+      await expect(estornar()).resolves.toMatchObject({
+        tipo: 'ESTORNO',
+        produtoId: 3,
+        estoqueId: 2,
+        quantidade: 5,
+        usuarioId: 7,
+        observacao: 'Digitado errado',
+        movimentacaoEstornadaId: 10,
+      });
+      expect(verificar).toHaveBeenCalledWith(usuario, 2, 'GERENCIAR');
+      // A original é buscada no estoque da URL.
+      expect(prisma.movimentacao.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 10, estoqueId: 2 } }),
+      );
+      const [{ data }] = prisma.movimentacao.create.mock.calls[0] as [
+        { data: object },
+      ];
+      // O banco não aceita destino em movimentação que não é transferência.
+      expect(data).not.toHaveProperty('estoqueDestinoId');
+    });
+
+    it('responde 404 para movimentação de outro estoque ou inexistente', async () => {
+      await expect(estornar()).rejects.toThrow(
+        new NotFoundException('Movimentação não encontrada.'),
+      );
+    });
+
+    it.each([
+      [
+        'AJUSTE_CONTAGEM',
+        'Contagem não é estornada: registre uma nova contagem.',
+      ],
+      ['ESTORNO', 'Um estorno não pode ser estornado.'],
+      [
+        'EMPRESTIMO',
+        'Movimentação de bem patrimonial não é estornada por aqui.',
+      ],
+    ])('recusa estornar %s', async (tipo, mensagem) => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce({ ...entrada, tipo });
+      await expect(estornar()).rejects.toThrow(
+        new BadRequestException(mensagem),
+      );
+      expect(prisma.movimentacao.create).not.toHaveBeenCalled();
+    });
+
+    it('recusa estornar duas vezes', async () => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce({
+        ...entrada,
+        estorno: { id: 11 },
+      });
+      await expect(estornar()).rejects.toThrow(
+        new ConflictException('Esta movimentação já foi estornada.'),
+      );
+    });
+
+    it('converte a violação do índice único (estornos simultâneos) em 409', async () => {
+      prisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('único', {
+          code: 'P2002',
+          clientVersion: 'teste',
+        }),
+      );
+      await expect(estornar()).rejects.toThrow(
+        new ConflictException('Esta movimentação já foi estornada.'),
+      );
+    });
+
+    it('recusa quando há contagem registrada depois, na origem ou no destino', async () => {
+      prisma.movimentacao.findFirst
+        .mockResolvedValueOnce(transferencia)
+        .mockResolvedValueOnce({ id: 12 });
+      await expect(estornar()).rejects.toThrow(ConflictException);
+      expect(prisma.movimentacao.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tipo: 'AJUSTE_CONTAGEM',
+            produtoId: 3,
+            estoqueId: { in: [2, 4] },
+            id: { gt: 10 },
+          },
+        }),
+      );
+      expect(prisma.movimentacao.create).not.toHaveBeenCalled();
+    });
+
+    it('recusa estornar entrada que deixaria a origem negativa', async () => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce(entrada);
+      simular([
+        { produtoId: 3, tipo: 'ENTRADA', quantidade: 5 },
+        { produtoId: 3, tipo: 'SAIDA', quantidade: 4 },
+      ]);
+      await expect(estornar()).rejects.toThrow(
+        'Saldo insuficiente: há 1 resma neste estoque.',
+      );
+    });
+
+    it('confere o saldo do destino ao estornar transferência', async () => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce(transferencia);
+      simular([], [{ produtoId: 3, quantidade: 2 }]);
+      await expect(estornar()).rejects.toThrow(
+        'Saldo insuficiente: há 2 resma no estoque de destino.',
+      );
+      expect(prisma.movimentacao.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ estoqueDestinoId: 4 }) as object,
+        }),
+      );
+    });
+
+    it('estorna saída sem conferir saldo', async () => {
+      prisma.movimentacao.findFirst.mockResolvedValueOnce({
+        ...entrada,
+        tipo: 'SAIDA',
+      });
+      await expect(estornar()).resolves.toMatchObject({ tipo: 'ESTORNO' });
+      expect(prisma.movimentacao.groupBy).not.toHaveBeenCalled();
     });
   });
 });

@@ -18,13 +18,14 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
   const usuarios: Record<string, number> = {};
   // Produtos de consumo comuns, de água mineral e um patrimonial.
   const produto: Record<
-    'papel' | 'cafe' | 'agua' | 'clips' | 'notebook',
+    'papel' | 'cafe' | 'agua' | 'clips' | 'grampo' | 'notebook',
     number
   > = {
     papel: 0,
     cafe: 0,
     agua: 0,
     clips: 0,
+    grampo: 0,
     notebook: 0,
   };
   const perfis = ['admin', 'gestor-a', 'consulta-a', 'sem-grupo'];
@@ -118,6 +119,7 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
       ['cafe', 'Café', expediente.id, 'CONSUMO'],
       ['agua', 'Galão 20L', agua.id, 'CONSUMO'],
       ['clips', 'Clips', expediente.id, 'CONSUMO'],
+      ['grampo', 'Grampo', expediente.id, 'CONSUMO'],
       ['notebook', 'Notebook', expediente.id, 'PATRIMONIAL'],
     ] as const) {
       const criado = await prisma.produto.create({
@@ -512,5 +514,189 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
         data: { ativo: true },
       });
     }
+  });
+
+  describe('estorno', () => {
+    type Movimentacao = {
+      id: number;
+      tipo: string;
+      estorno: { id: number } | null;
+      movimentacaoEstornada: { id: number } | null;
+    };
+    const estornar = (
+      perfil: string,
+      estoqueId: number,
+      movimentacaoId: number,
+      corpo: object = { motivo: 'Digitado errado' },
+    ) =>
+      api()
+        .post(
+          `/api/estoques/${estoqueId}/movimentacoes/${movimentacaoId}/estorno`,
+        )
+        .auth(perfil, { type: 'bearer' })
+        .send(corpo);
+    const historico = async (estoqueId: number) => {
+      const resposta = await consultar(
+        'admin',
+        `/api/estoques/${estoqueId}/movimentacoes?produtoId=${produto.grampo}&limite=200`,
+      ).expect(200);
+      return (resposta.body as { itens: Movimentacao[] }).itens;
+    };
+    const idDe = (resposta: { body: unknown }) =>
+      (resposta.body as { id: number }).id;
+    const ids: Record<string, number> = {};
+
+    beforeAll(async () => {
+      for (const [chave, tipo, quantidade] of [
+        ['entrada', 'entradas', 10],
+        ['saida', 'saidas', 3],
+      ] as const) {
+        const resposta = await registrar('gestor-a', tipo, estoques[0], {
+          produtoId: produto.grampo,
+          quantidade,
+        }).expect(201);
+        ids[chave] = idDe(resposta);
+      }
+    });
+
+    it('desfaz a saída sem alterar a original e marca no histórico', async () => {
+      expect(await saldo(estoques[0], produto.grampo)).toBe(7);
+      const estorno = await estornar('gestor-a', estoques[0], ids.saida, {
+        motivo: '  Saída lançada no produto errado  ',
+      }).expect(201);
+      expect(estorno.body).toMatchObject({
+        tipo: 'ESTORNO',
+        quantidade: 3,
+        usuarioId: usuarios['gestor-a'],
+        observacao: 'Saída lançada no produto errado',
+        movimentacaoEstornada: { id: ids.saida, tipo: 'SAIDA', quantidade: 3 },
+      });
+      ids.estornoSaida = idDe(estorno);
+      expect(await saldo(estoques[0], produto.grampo)).toBe(10);
+
+      const itens = await historico(estoques[0]);
+      expect(itens.find((m) => m.id === ids.saida)).toMatchObject({
+        tipo: 'SAIDA',
+        estorno: { id: ids.estornoSaida },
+      });
+      expect(itens.find((m) => m.id === ids.estornoSaida)).toMatchObject({
+        movimentacaoEstornada: { id: ids.saida },
+      });
+    });
+
+    it('não estorna duas vezes, nem estorno, nem sem motivo ou permissão', async () => {
+      await estornar('gestor-a', estoques[0], ids.saida).expect(409);
+      await estornar('gestor-a', estoques[0], ids.estornoSaida).expect(400);
+      await estornar('gestor-a', estoques[0], ids.entrada, {}).expect(400);
+      await estornar('gestor-a', estoques[0], ids.entrada, {
+        motivo: '   ',
+      }).expect(400);
+      await estornar('consulta-a', estoques[0], ids.entrada).expect(403);
+      await estornar('sem-grupo', estoques[0], ids.entrada).expect(404);
+      // A movimentação existe, mas não é deste estoque.
+      await estornar('admin', estoques[1], ids.entrada).expect(404);
+      await estornar('admin', estoques[0], 2147483647).expect(404);
+      await api()
+        .post(
+          `/api/estoques/${estoques[0]}/movimentacoes/${ids.entrada}/estorno`,
+        )
+        .send({ motivo: 'x' })
+        .expect(401);
+    });
+
+    it('não deixa o saldo negativo ao estornar uma entrada', async () => {
+      const nova = await registrar('gestor-a', 'entradas', estoques[0], {
+        produtoId: produto.grampo,
+        quantidade: 5,
+      }).expect(201);
+      await registrar('gestor-a', 'saidas', estoques[0], {
+        produtoId: produto.grampo,
+        quantidade: 12,
+      }).expect(201);
+      expect(await saldo(estoques[0], produto.grampo)).toBe(3);
+      const recusa = await estornar('gestor-a', estoques[0], idDe(nova)).expect(
+        409,
+      );
+      expect((recusa.body as { message: string }).message).toBe(
+        'Saldo insuficiente: há 3 und neste estoque.',
+      );
+    });
+
+    it('estorno de transferência devolve à origem e aparece no destino', async () => {
+      const transferencia = await registrar(
+        'gestor-a',
+        'transferencias',
+        estoques[0],
+        {
+          produtoId: produto.grampo,
+          estoqueDestinoId: estoques[1],
+          quantidade: 2,
+        },
+      ).expect(201);
+      const id = idDe(transferencia);
+      expect(await saldo(estoques[0], produto.grampo)).toBe(1);
+      expect(await saldo(estoques[1], produto.grampo)).toBe(2);
+
+      // Só pela origem, onde foi registrada.
+      await estornar('admin', estoques[1], id).expect(404);
+      const estorno = await estornar('gestor-a', estoques[0], id).expect(201);
+      expect(await saldo(estoques[0], produto.grampo)).toBe(3);
+      expect(await saldo(estoques[1], produto.grampo)).toBe(0);
+
+      const destino = await historico(estoques[1]);
+      expect(destino.map((m) => [m.id, m.tipo])).toEqual([
+        [idDe(estorno), 'ESTORNO'],
+        [id, 'TRANSFERENCIA'],
+      ]);
+    });
+
+    it('confere o saldo do destino ao estornar transferência', async () => {
+      const transferencia = await registrar(
+        'admin',
+        'transferencias',
+        estoques[0],
+        {
+          produtoId: produto.grampo,
+          estoqueDestinoId: estoques[1],
+          quantidade: 2,
+        },
+      ).expect(201);
+      await registrar('admin', 'saidas', estoques[1], {
+        produtoId: produto.grampo,
+        quantidade: 1,
+      }).expect(201);
+      const recusa = await estornar(
+        'admin',
+        estoques[0],
+        idDe(transferencia),
+      ).expect(409);
+      expect((recusa.body as { message: string }).message).toBe(
+        'Saldo insuficiente: há 1 und no estoque de destino.',
+      );
+    });
+
+    it('não estorna o que veio antes da última contagem nem a contagem', async () => {
+      const contagem = await registrar('gestor-a', 'contagens', estoques[0], {
+        produtoId: produto.grampo,
+        quantidadeContada: 1,
+      }).expect(201);
+      const recusa = await estornar(
+        'gestor-a',
+        estoques[0],
+        ids.entrada,
+      ).expect(409);
+      expect((recusa.body as { message: string }).message).toContain(
+        'Há uma contagem registrada depois desta movimentação',
+      );
+      await estornar('gestor-a', estoques[0], idDe(contagem)).expect(400);
+
+      // O que for registrado depois da contagem continua estornável.
+      const depois = await registrar('gestor-a', 'entradas', estoques[0], {
+        produtoId: produto.grampo,
+        quantidade: 4,
+      }).expect(201);
+      await estornar('gestor-a', estoques[0], idDe(depois)).expect(201);
+      expect(await saldo(estoques[0], produto.grampo)).toBe(1);
+    });
   });
 });

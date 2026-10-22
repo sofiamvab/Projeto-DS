@@ -13,6 +13,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { EstornarMovimentacaoDto } from './dto/estornar-movimentacao.dto';
 import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
 import { ListarSaldosDto } from './dto/listar-saldos.dto';
 import { RegistrarContagemDto } from './dto/registrar-contagem.dto';
@@ -22,7 +23,8 @@ import { RegistrarTransferenciaDto } from './dto/registrar-transferencia.dto';
 
 // Efeito de cada tipo no saldo do estoque de origem (ESCOPO 5.2). No ajuste,
 // `quantidade` já é a diferença com sinal. A transferência recebida entra à
-// parte, pelo `estoqueDestinoId`. ESTORNO entra quando for implementado.
+// parte, pelo `estoqueDestinoId`. O ESTORNO não tem sinal: o saldo ignora a
+// movimentação estornada, o que equivale a desfazê-la.
 const SINAL_NO_SALDO: Partial<Record<TipoMovimentacao, number>> = {
   [TipoMovimentacao.ENTRADA]: 1,
   [TipoMovimentacao.AJUSTE_CONTAGEM]: 1,
@@ -42,6 +44,14 @@ const PRODUTO_RESUMO = {
 } as const;
 
 const ESTOQUE_RESUMO = { id: true, nome: true } as const;
+
+// Contagem se corrige com outra contagem; os tipos patrimoniais são dos
+// módulos de bens e empréstimos.
+const ESTORNAVEIS: TipoMovimentacao[] = [
+  TipoMovimentacao.ENTRADA,
+  TipoMovimentacao.SAIDA,
+  TipoMovimentacao.TRANSFERENCIA,
+];
 
 // Pernambuco não tem horário de verão: o dia em Recife é sempre UTC-3.
 const FUSO_RECIFE = '-03:00';
@@ -143,6 +153,121 @@ export class MovimentacoesService {
     });
   }
 
+  // Cria um ESTORNO que aponta para a original; ela nunca é alterada
+  // (ESCOPO 5.2). Exige GERENCIAR no estoque onde a original foi registrada.
+  async estornar(
+    estoqueId: number,
+    movimentacaoId: number,
+    dto: EstornarMovimentacaoDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    await this.permissoes.verificar(
+      usuario,
+      estoqueId,
+      NivelPermissao.GERENCIAR,
+    );
+    try {
+      return await this.emTransacao(async (transacao) => {
+        await this.validarEstoque(transacao, estoqueId);
+        const original = await transacao.movimentacao.findFirst({
+          where: { id: movimentacaoId, estoqueId },
+          include: {
+            estorno: { select: { id: true } },
+            produto: { select: { id: true, unidade: true } },
+          },
+        });
+        if (!original) {
+          throw new NotFoundException('Movimentação não encontrada.');
+        }
+        if (!ESTORNAVEIS.includes(original.tipo)) {
+          throw new BadRequestException(
+            original.tipo === TipoMovimentacao.AJUSTE_CONTAGEM
+              ? 'Contagem não é estornada: registre uma nova contagem.'
+              : original.tipo === TipoMovimentacao.ESTORNO
+                ? 'Um estorno não pode ser estornado.'
+                : 'Movimentação de bem patrimonial não é estornada por aqui.',
+          );
+        }
+        if (original.estorno) {
+          throw new ConflictException('Esta movimentação já foi estornada.');
+        }
+
+        // Uma contagem registrada depois já levou o saldo ao valor real;
+        // estornar agora corrigiria o mesmo erro duas vezes. "Depois" é pela
+        // ordem de registro (id), porque a data informada pode ser retroativa.
+        const estoquesAfetados = [estoqueId];
+        if (original.estoqueDestinoId) {
+          estoquesAfetados.push(original.estoqueDestinoId);
+        }
+        const contagemPosterior = await transacao.movimentacao.findFirst({
+          where: {
+            tipo: TipoMovimentacao.AJUSTE_CONTAGEM,
+            produtoId: original.produtoId,
+            estoqueId: { in: estoquesAfetados },
+            id: { gt: original.id },
+          },
+          select: { id: true },
+        });
+        if (contagemPosterior) {
+          throw new ConflictException(
+            'Há uma contagem registrada depois desta movimentação, e o saldo já foi ajustado por ela. Registre uma nova contagem.',
+          );
+        }
+
+        // Desfazer uma entrada tira da origem; desfazer uma transferência tira
+        // do destino. Nenhum dos dois pode deixar saldo negativo.
+        if (original.tipo === TipoMovimentacao.ENTRADA) {
+          await this.garantirSaldo(
+            transacao,
+            original.produto,
+            estoqueId,
+            original.quantidade,
+          );
+        } else if (original.estoqueDestinoId) {
+          await this.garantirSaldo(
+            transacao,
+            original.produto,
+            original.estoqueDestinoId,
+            original.quantidade,
+            'no estoque de destino',
+          );
+        }
+
+        return transacao.movimentacao.create({
+          data: {
+            tipo: TipoMovimentacao.ESTORNO,
+            produtoId: original.produtoId,
+            estoqueId,
+            quantidade: original.quantidade,
+            usuarioId: usuario.id,
+            observacao: dto.motivo,
+            movimentacaoEstornadaId: original.id,
+          },
+          include: {
+            produto: { select: PRODUTO_RESUMO },
+            movimentacaoEstornada: {
+              select: {
+                id: true,
+                tipo: true,
+                quantidade: true,
+                dataHora: true,
+              },
+            },
+          },
+        });
+      });
+    } catch (erro) {
+      // Dois estornos simultâneos: o índice único barra o segundo.
+      if (
+        erro instanceof Prisma.PrismaClientKnownRequestError &&
+        erro.code === 'P2002'
+      ) {
+        throw new ConflictException('Esta movimentação já foi estornada.');
+      }
+      throw erro;
+    }
+  }
+
   async listarSaldos(
     estoqueId: number,
     filtros: ListarSaldosDto,
@@ -227,8 +352,13 @@ export class MovimentacoesService {
     const pagina = filtros.pagina ?? 1;
     const limite = filtros.limite ?? 50;
     const where: Prisma.MovimentacaoWhereInput = {
-      // Transferências recebidas também fazem parte do histórico do estoque.
-      OR: [{ estoqueId }, { estoqueDestinoId: estoqueId }],
+      // Transferências recebidas (e o estorno delas) também fazem parte do
+      // histórico do estoque.
+      OR: [
+        { estoqueId },
+        { estoqueDestinoId: estoqueId },
+        { movimentacaoEstornada: { estoqueDestinoId: estoqueId } },
+      ],
       tipo: filtros.tipo,
       produtoId: filtros.produtoId,
       dataHora: { gte: inicio || undefined, lt: fim || undefined },
@@ -244,6 +374,8 @@ export class MovimentacoesService {
           estoque: { select: ESTOQUE_RESUMO },
           estoqueDestino: { select: ESTOQUE_RESUMO },
           usuario: { select: { id: true, nome: true } },
+          estorno: { select: { id: true, dataHora: true } },
+          movimentacaoEstornada: { select: { id: true, tipo: true } },
         },
       }),
       this.prisma.movimentacao.count({ where }),
@@ -272,7 +404,7 @@ export class MovimentacoesService {
   ): Promise<Map<number, number>> {
     const porTipo = await cliente.movimentacao.groupBy({
       by: ['produtoId', 'tipo'],
-      where: { ...filtro, estoqueId },
+      where: { ...filtro, estoqueId, estorno: { is: null } },
       _sum: { quantidade: true },
     });
     const recebidas = await cliente.movimentacao.groupBy({
@@ -281,6 +413,7 @@ export class MovimentacoesService {
         ...filtro,
         estoqueDestinoId: estoqueId,
         tipo: TipoMovimentacao.TRANSFERENCIA,
+        estorno: { is: null },
       },
       _sum: { quantidade: true },
     });
@@ -358,7 +491,7 @@ export class MovimentacoesService {
   }
 
   // Serializable: duas operações simultâneas não podem ler o mesmo saldo e
-  // deixá-lo negativo; uma delas falha com P2034 e vira 409.
+  // deixá-lo negativo; uma delas falha por conflito de serialização e vira 409.
   private async emTransacao<T>(
     operacao: (transacao: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
@@ -367,10 +500,7 @@ export class MovimentacoesService {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });
     } catch (erro) {
-      if (
-        erro instanceof Prisma.PrismaClientKnownRequestError &&
-        erro.code === 'P2034'
-      ) {
+      if (ehConflitoDeSerializacao(erro)) {
         throw new ConflictException(
           'O saldo foi alterado durante a operação. Tente novamente.',
         );
@@ -424,11 +554,12 @@ export class MovimentacoesService {
     produto: { id: number; unidade: string },
     estoqueId: number,
     quantidade: number,
+    onde = 'neste estoque',
   ) {
     const saldo = await this.calcularSaldo(transacao, produto.id, estoqueId);
     if (quantidade > saldo) {
       throw new ConflictException(
-        `Saldo insuficiente: há ${saldo} ${produto.unidade} neste estoque.`,
+        `Saldo insuficiente: há ${saldo} ${produto.unidade} ${onde}.`,
       );
     }
   }
@@ -442,6 +573,20 @@ function validarDataHora(dataHora?: string) {
     );
   }
   return data;
+}
+
+// O PostgreSQL recusa a transação com o código 40001. Durante uma consulta, o
+// Prisma devolve P2034; no COMMIT, o erro chega direto do driver adapter.
+function ehConflitoDeSerializacao(erro: unknown) {
+  if (erro instanceof Prisma.PrismaClientKnownRequestError) {
+    return erro.code === 'P2034';
+  }
+  return (
+    erro instanceof Error &&
+    erro.name === 'DriverAdapterError' &&
+    (erro.cause as { kind?: unknown } | undefined)?.kind ===
+      'TransactionWriteConflict'
+  );
 }
 
 function ehAguaMineral(nomeCategoria: string) {

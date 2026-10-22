@@ -11,8 +11,12 @@ import {
 } from '@nestjs/swagger';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { UsuarioAtual } from '../auth/usuario-atual.decorator';
+import { EstornarMovimentacaoDto } from './dto/estornar-movimentacao.dto';
 import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
-import { ParametrosMovimentacaoDto } from './dto/parametros-movimentacao.dto';
+import {
+  ParametrosEstornoDto,
+  ParametrosMovimentacaoDto,
+} from './dto/parametros-movimentacao.dto';
 import { RegistrarContagemDto } from './dto/registrar-contagem.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSaidaDto } from './dto/registrar-saida.dto';
@@ -125,6 +129,29 @@ export class MovimentacoesController {
   ) {
     return this.movimentacoes.registrarTransferencia(
       parametros.estoqueId,
+      dto,
+      usuario,
+    );
+  }
+
+  @Post(':movimentacaoId/estorno')
+  @ApiOperation({
+    summary:
+      'Desfaz uma entrada, saída ou transferência criando um ESTORNO; exige GERENCIAR no estoque da movimentação',
+  })
+  @ApiCreatedResponse({ description: 'Estorno registrado' })
+  @ApiConflictResponse({
+    description:
+      'Já estornada, contagem posterior, saldo insuficiente ou alterado durante a operação',
+  })
+  estornar(
+    @Param() parametros: ParametrosEstornoDto,
+    @Body() dto: EstornarMovimentacaoDto,
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+  ) {
+    return this.movimentacoes.estornar(
+      parametros.estoqueId,
+      parametros.movimentacaoId,
       dto,
       usuario,
     );
