@@ -25,7 +25,7 @@ import { TomadoresModule } from './modules/tomadores/tomadores.module';
     ProdutosModule,
     EstoquesMinimosModule,
     MovimentacoesModule,
-    TomadoresModule
+    TomadoresModule,
   ],
 })
 export class AppModule {}

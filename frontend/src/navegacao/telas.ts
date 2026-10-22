@@ -80,7 +80,7 @@ export const TELAS: Tela[] = [
     frente: 5,
   },
 
-    {
+  {
     caminho: '/tomadores',
     titulo: 'Tomadores',
     descricao: 'Cadastro de pessoas que podem retirar equipamentos',
@@ -107,4 +107,3 @@ export function telasDoUsuario(usuario: UsuarioLogado): Tela[] {
   const perfis = perfisDoUsuario(usuario);
   return TELAS.filter((tela) => podeVer(tela, perfis));
 }
-

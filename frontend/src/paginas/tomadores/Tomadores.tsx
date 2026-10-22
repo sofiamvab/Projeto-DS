@@ -6,21 +6,31 @@ import MensagemErro from '../../componentes/MensagemErro'; // Adapte o caminho
 
 export default function Tomadores() {
   const queryClient = useQueryClient();
-  const [novoTomador, setNovoTomador] = useState({ nome: '', tipoVinculo: 'SERVIDOR', cpf: '', siape: '', telefone: '' });
+  const [novoTomador, setNovoTomador] = useState({
+    nome: '',
+    tipoVinculo: 'SERVIDOR',
+    cpf: '',
+    siape: '',
+    telefone: '',
+  });
 
-  const { data: tomadores, isLoading, error } = useQuery({
+  const {
+    data: tomadores,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ['tomadores'],
-    queryFn: buscarTomadores
+    queryFn: buscarTomadores,
   });
 
   const mutationCriar = useMutation({
     mutationFn: criarTomador,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] }),
   });
 
   const mutationExcluir = useMutation({
     mutationFn: excluirTomador,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] }),
   });
 
   const handleSalvar = (e: React.FormEvent) => {
@@ -34,22 +44,67 @@ export default function Tomadores() {
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Tomadores</h1>
-      
+
       {/* Formulário Simples */}
-      <form onSubmit={handleSalvar} className="bg-white p-4 shadow rounded mb-6 flex gap-4 flex-wrap">
-        <input className="border p-2 rounded" placeholder="Nome" value={novoTomador.nome} onChange={(e) => setNovoTomador({...novoTomador, nome: e.target.value})} required />
-        <select className="border p-2 rounded" value={novoTomador.tipoVinculo} onChange={(e) => setNovoTomador({...novoTomador, tipoVinculo: e.target.value})}>
+      <form
+        onSubmit={handleSalvar}
+        className="bg-white p-4 shadow rounded mb-6 flex gap-4 flex-wrap"
+      >
+        <input
+          className="border p-2 rounded"
+          placeholder="Nome"
+          value={novoTomador.nome}
+          onChange={(e) =>
+            setNovoTomador({ ...novoTomador, nome: e.target.value })
+          }
+          required
+        />
+        <select
+          className="border p-2 rounded"
+          value={novoTomador.tipoVinculo}
+          onChange={(e) =>
+            setNovoTomador({ ...novoTomador, tipoVinculo: e.target.value })
+          }
+        >
           <option value="SERVIDOR">Servidor</option>
           <option value="ALUNO">Aluno</option>
           <option value="CELETISTA_TERCEIRIZADO">Celetista/Terceirizado</option>
         </select>
         {novoTomador.tipoVinculo === 'ALUNO' ? (
-          <input className="border p-2 rounded" placeholder="CPF" value={novoTomador.cpf} onChange={(e) => setNovoTomador({...novoTomador, cpf: e.target.value})} required />
+          <input
+            className="border p-2 rounded"
+            placeholder="CPF"
+            value={novoTomador.cpf}
+            onChange={(e) =>
+              setNovoTomador({ ...novoTomador, cpf: e.target.value })
+            }
+            required
+          />
         ) : (
-          <input className="border p-2 rounded" placeholder="SIAPE" value={novoTomador.siape} onChange={(e) => setNovoTomador({...novoTomador, siape: e.target.value})} required />
+          <input
+            className="border p-2 rounded"
+            placeholder="SIAPE"
+            value={novoTomador.siape}
+            onChange={(e) =>
+              setNovoTomador({ ...novoTomador, siape: e.target.value })
+            }
+            required
+          />
         )}
-        <input className="border p-2 rounded" placeholder="Telefone" value={novoTomador.telefone} onChange={(e) => setNovoTomador({...novoTomador, telefone: e.target.value})} />
-        <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded">Adicionar</button>
+        <input
+          className="border p-2 rounded"
+          placeholder="Telefone"
+          value={novoTomador.telefone}
+          onChange={(e) =>
+            setNovoTomador({ ...novoTomador, telefone: e.target.value })
+          }
+        />
+        <button
+          type="submit"
+          className="bg-blue-600 text-white px-4 py-2 rounded"
+        >
+          Adicionar
+        </button>
       </form>
 
       {/* Listagem */}
@@ -69,10 +124,17 @@ export default function Tomadores() {
               <tr key={t.id} className="border-b">
                 <td className="py-2">{t.nome}</td>
                 <td className="py-2">{t.tipoVinculo}</td>
-                <td className="py-2">{t.tipoVinculo === 'ALUNO' ? t.cpf : t.siape}</td>
+                <td className="py-2">
+                  {t.tipoVinculo === 'ALUNO' ? t.cpf : t.siape}
+                </td>
                 <td className="py-2">{t.telefone}</td>
                 <td className="py-2">
-                  <button onClick={() => mutationExcluir.mutate(t.id)} className="text-red-500">Excluir</button>
+                  <button
+                    onClick={() => mutationExcluir.mutate(t.id)}
+                    className="text-red-500"
+                  >
+                    Excluir
+                  </button>
                 </td>
               </tr>
             ))}
