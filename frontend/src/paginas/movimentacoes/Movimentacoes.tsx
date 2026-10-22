@@ -16,6 +16,7 @@ import {
   podeEstornar,
   rotuloDoTipo,
 } from './formatar';
+import { FormularioMovimentacao } from './FormularioMovimentacao';
 
 const FILTROS: { titulo: string; tipo?: TipoMovimentacao }[] = [
   { titulo: 'Todas' },
@@ -34,6 +35,8 @@ export function Movimentacoes() {
   const estoques = useEstoques();
   const [escolhido, setEscolhido] = useState<number>();
   const estoqueId = escolhido ?? estoques.data?.[0]?.id;
+  const estoque = estoques.data?.find((e) => e.id === estoqueId);
+  const [registrando, setRegistrando] = useState(false);
 
   const [tipo, setTipo] = useState<TipoMovimentacao>();
   const [de, setDe] = useState('');
@@ -64,6 +67,18 @@ export function Movimentacoes() {
       <Cabecalho
         titulo="Movimentações"
         descricao="Histórico de entradas, saídas, contagens e transferências"
+        acoes={
+          estoque &&
+          !registrando && (
+            <button
+              type="button"
+              className="botao"
+              onClick={() => setRegistrando(true)}
+            >
+              Registrar movimentação
+            </button>
+          )
+        }
       />
       <MensagemErro erro={estoques.error} />
       {estoques.data?.length === 0 && (
@@ -107,6 +122,15 @@ export function Movimentacoes() {
               />
             </label>
           </div>
+
+          {registrando && estoque && (
+            <FormularioMovimentacao
+              key={estoque.id}
+              estoque={estoque}
+              estoques={estoques.data ?? []}
+              aoFechar={() => setRegistrando(false)}
+            />
+          )}
 
           <div className="abas" role="group" aria-label="Tipo">
             {FILTROS.map((f) => (
