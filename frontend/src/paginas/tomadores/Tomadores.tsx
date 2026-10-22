@@ -1,12 +1,21 @@
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { buscarTomadores, criarTomador, excluirTomador } from './api';
-import Tabela from '../../componentes/Tabela'; // Adapte o caminho do componente
-import MensagemErro from '../../componentes/MensagemErro'; // Adapte o caminho
+import {
+  buscarTomadores,
+  criarTomador,
+  excluirTomador,
+  type NovoTomador,
+  type TipoVinculo,
+} from './api';
+import { MensagemErro } from '../../componentes/MensagemErro';
 
-export default function Tomadores() {
+export function Tomadores() {
   const queryClient = useQueryClient();
+<<<<<<< HEAD
   const [novoTomador, setNovoTomador] = useState({
+=======
+  const [novoTomador, setNovoTomador] = useState<NovoTomador>({
+>>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
     nome: '',
     tipoVinculo: 'SERVIDOR',
     cpf: '',
@@ -33,13 +42,13 @@ export default function Tomadores() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] }),
   });
 
-  const handleSalvar = (e: React.FormEvent) => {
+  const handleSalvar = (e: FormEvent) => {
     e.preventDefault();
     mutationCriar.mutate(novoTomador);
   };
 
   if (isLoading) return <p>Carregando tomadores...</p>;
-  if (error) return <MensagemErro mensagem="Erro ao carregar tomadores." />;
+  if (error) return <MensagemErro erro={error} />;
 
   return (
     <div className="p-6">
@@ -63,7 +72,14 @@ export default function Tomadores() {
           className="border p-2 rounded"
           value={novoTomador.tipoVinculo}
           onChange={(e) =>
+<<<<<<< HEAD
             setNovoTomador({ ...novoTomador, tipoVinculo: e.target.value })
+=======
+            setNovoTomador({
+              ...novoTomador,
+              tipoVinculo: e.target.value as TipoVinculo,
+            })
+>>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
           }
         >
           <option value="SERVIDOR">Servidor</option>
@@ -120,7 +136,7 @@ export default function Tomadores() {
             </tr>
           </thead>
           <tbody>
-            {tomadores?.map((t: any) => (
+            {tomadores?.map((t) => (
               <tr key={t.id} className="border-b">
                 <td className="py-2">{t.nome}</td>
                 <td className="py-2">{t.tipoVinculo}</td>

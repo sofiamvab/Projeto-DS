@@ -3,6 +3,10 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+<<<<<<< HEAD
+=======
+import { Tomador } from '../../generated/prisma/client';
+>>>>>>> 6929812196c95e04e47937716a87f0c46f8e8660
 import { PrismaService } from '../../prisma/prisma.service';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
@@ -25,7 +29,7 @@ export class TomadoresService {
     return dado;
   }
 
-  private aplicarMascara(tomador: any) {
+  private aplicarMascara(tomador: Tomador) {
     return {
       ...tomador,
       cpf: this.mascararDado(tomador.cpf, 'cpf'),

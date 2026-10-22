@@ -11,19 +11,26 @@ import {
 } from '@nestjs/swagger';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { UsuarioAtual } from '../auth/usuario-atual.decorator';
+import { EstornarMovimentacaoDto } from './dto/estornar-movimentacao.dto';
 import { ListarMovimentacoesDto } from './dto/listar-movimentacoes.dto';
-import { ParametrosMovimentacaoDto } from './dto/parametros-movimentacao.dto';
+import {
+  ParametrosEstornoDto,
+  ParametrosMovimentacaoDto,
+} from './dto/parametros-movimentacao.dto';
+import { RegistrarContagemDto } from './dto/registrar-contagem.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSaidaDto } from './dto/registrar-saida.dto';
+import { RegistrarTransferenciaDto } from './dto/registrar-transferencia.dto';
 import { MovimentacoesService } from './movimentacoes.service';
 
 @ApiTags('movimentações')
 @ApiBadRequestResponse({
   description:
-    'Dados inválidos, data no futuro, produto patrimonial ou desativado, estoque desativado',
+    'Dados inválidos, data no futuro, produto patrimonial ou desativado, estoque desativado, destino igual à origem',
 })
 @ApiNotFoundResponse({
-  description: 'Estoque inexistente ou sem acesso, ou produto inexistente',
+  description:
+    'Estoque inexistente ou sem acesso, estoque de destino ou produto inexistente',
 })
 @ApiForbiddenResponse({
   description: 'Permissão de consulta não permite movimentar',
@@ -82,6 +89,69 @@ export class MovimentacoesController {
   ) {
     return this.movimentacoes.registrarSaida(
       parametros.estoqueId,
+      dto,
+      usuario,
+    );
+  }
+
+  @Post('contagens')
+  @ApiOperation({
+    summary:
+      'Registra a conferência física: grava a quantidade contada e a diferença para o saldo; exige GERENCIAR',
+  })
+  @ApiCreatedResponse({ description: 'Contagem registrada' })
+  @ApiConflictResponse({ description: 'Saldo alterado durante a operação' })
+  registrarContagem(
+    @Param() parametros: ParametrosMovimentacaoDto,
+    @Body() dto: RegistrarContagemDto,
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+  ) {
+    return this.movimentacoes.registrarContagem(
+      parametros.estoqueId,
+      dto,
+      usuario,
+    );
+  }
+
+  @Post('transferencias')
+  @ApiOperation({
+    summary:
+      'Transfere um produto de consumo deste estoque para outro; exige GERENCIAR na origem',
+  })
+  @ApiCreatedResponse({ description: 'Transferência registrada' })
+  @ApiConflictResponse({
+    description: 'Saldo insuficiente na origem ou alterado durante a operação',
+  })
+  registrarTransferencia(
+    @Param() parametros: ParametrosMovimentacaoDto,
+    @Body() dto: RegistrarTransferenciaDto,
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+  ) {
+    return this.movimentacoes.registrarTransferencia(
+      parametros.estoqueId,
+      dto,
+      usuario,
+    );
+  }
+
+  @Post(':movimentacaoId/estorno')
+  @ApiOperation({
+    summary:
+      'Desfaz uma entrada, saída ou transferência criando um ESTORNO; exige GERENCIAR no estoque da movimentação',
+  })
+  @ApiCreatedResponse({ description: 'Estorno registrado' })
+  @ApiConflictResponse({
+    description:
+      'Já estornada, contagem posterior, saldo insuficiente ou alterado durante a operação',
+  })
+  estornar(
+    @Param() parametros: ParametrosEstornoDto,
+    @Body() dto: EstornarMovimentacaoDto,
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+  ) {
+    return this.movimentacoes.estornar(
+      parametros.estoqueId,
+      parametros.movimentacaoId,
       dto,
       usuario,
     );
