@@ -1,6 +1,6 @@
 # Decisões técnicas
 
-Registra as decisões **em uso** no código e o motivo de cada uma. Todas estão na `main`, mas a aprovação formal da equipe ainda está pendente (tabela "Decisões para a equipe confirmar" no documento de status da Sprint 2). Quando este arquivo e o [`ESCOPO.md`](ESCOPO.md) divergirem, vale o ESCOPO até a equipe decidir. As decisões do modelo de dados estão em [`modelo-de-dados.md`](modelo-de-dados.md), marcadas como **(a confirmar)**.
+Registra as decisões **em uso** no código e o motivo de cada uma. As decisões abaixo refletem a implementação local; a aprovação formal da equipe ainda está pendente (tabela "Decisões para a equipe confirmar" no documento de status da Sprint 2). Quando este arquivo e o [`ESCOPO.md`](ESCOPO.md) divergirem, vale o ESCOPO até a equipe decidir. As decisões do modelo de dados estão em [`modelo-de-dados.md`](modelo-de-dados.md), marcadas como **(a confirmar)**.
 
 ## Arquitetura e ferramentas
 
@@ -59,3 +59,15 @@ schema, dependências ou variáveis de ambiente nesta entrega.
 - **Termo:** título ("Termo de Responsabilidade" para todos ou "Termo de Acautelamento Provisório" para servidor e celetista) e se a numeração reinicia todo ano (ESCOPO, seção 12).
 
 Já respondidas pelo ESCOPO: o isolamento por estoque está implementado (seção 5.1); só bens patrimoniais são emprestados (seção 5.4); o alerta de estoque baixo dispara com saldo **menor ou igual** ao mínimo (seção 5.6).
+
+
+## Atualização para a demonstração de 22/10/2026
+
+- O núcleo de patrimônio, empréstimo e devolução foi integrado em operacoes, usando o schema existente para Bem, Emprestimo, EmprestimoItem e Movimentacao.
+- Configuracao passou a ser uma tabela de registro único; substitui a proposta anterior de prazo e unidade apenas no .env.
+- Auditoria guarda o usuário e o instante das escritas HTTP sem copiar dados pessoais dos corpos das requisições.
+- O PDF usa PDFKit, já presente no projeto. A numeração NNN/AAAA e o título Termo de Responsabilidade foram adotados para demonstração; validação institucional continua pendente.
+- A demonstração usa banco separado na porta 55432 e seed idempotente que recusa bancos sem o sufixo _demo.
+- Não houve validação do LDAP institucional ou integração remota de PR/CI nesta máquina.
+
+- A pré-visualização usa PDF.js com worker local para exibir o PDF em canvas, independentemente do visualizador nativo do navegador. O módulo é carregado apenas ao abrir a prévia.

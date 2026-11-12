@@ -8,53 +8,59 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { TermosService } from './termos.service';
 import type { Response } from 'express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
-import type { Emprestimo } from '../../generated/prisma/client';
-
+import { memoryStorage } from 'multer';
+import { TermosService } from './termos.service';
+import { UsuarioAtual } from '../auth/usuario-atual.decorator';
+import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+@ApiTags('termos')
 @Controller('termos')
 export class TermosController {
-  constructor(private readonly termosService: TermosService) {}
-
+  constructor(private readonly termos: TermosService) {}
   @Get(':id/pdf')
-  async baixarPdf(
+  async baixar(
     @Param('id', ParseIntPipe) id: number,
+    @UsuarioAtual() u: UsuarioAutenticado,
     @Res() res: Response,
-  ): Promise<void> {
-    const buffer = await this.termosService.gerarPdf(id);
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename=termo-responsabilidade-${id}.pdf`,
-      'Content-Length': buffer.length,
-    });
-
-    res.end(buffer);
+  ) {
+    const buffer = await this.termos.gerarPdf(id, u);
+    res
+      .set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'inline; filename="termo-' + id + '.pdf"',
+        'Cache-Control': 'no-store',
+      })
+      .end(buffer);
   }
-
   @Post(':id/upload')
   @UseInterceptors(
     FileInterceptor('ficheiro', {
-      storage: diskStorage({
-        destination: './uploads/termos',
-        filename: (req, file, cb) => {
-          const uniqueSuffix =
-            Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(
-            null,
-            `termo-${String(req.params.id)}-${uniqueSuffix}${extname(file.originalname)}`,
-          );
-        },
-      }),
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
     }),
   )
-  async uploadTermo(
+  upload(
     @Param('id', ParseIntPipe) id: number,
-    @UploadedFile() ficheiro: Express.Multer.File,
-  ): Promise<Emprestimo> {
-    return this.termosService.salvarUpload(id, ficheiro.path);
+    @UploadedFile() arquivo: Express.Multer.File | undefined,
+    @UsuarioAtual() u: UsuarioAutenticado,
+  ) {
+    return this.termos.salvarUpload(id, arquivo, u);
+  }
+  @Get(':id/assinado')
+  async assinado(
+    @Param('id', ParseIntPipe) id: number,
+    @UsuarioAtual() u: UsuarioAutenticado,
+    @Res() res: Response,
+  ) {
+    const arquivo = await this.termos.baixarAssinado(id, u);
+    res
+      .set({
+        'Content-Type': arquivo.tipo,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      .end(arquivo.buffer);
   }
 }

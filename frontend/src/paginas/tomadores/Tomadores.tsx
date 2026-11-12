@@ -1,154 +1,174 @@
-import { useState, type FormEvent } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Cabecalho } from '../../componentes/Cabecalho';
 import {
-  buscarTomadores,
-  criarTomador,
-  excluirTomador,
-  type NovoTomador,
-  type TipoVinculo,
-} from './api';
+  FormularioCadastro,
+  type Campo,
+} from '../../componentes/FormularioCadastro';
 import { MensagemErro } from '../../componentes/MensagemErro';
-
+import { Tabela } from '../../componentes/Tabela';
+import { useDados, useSalvar, rotulo, type Tomador } from '../gestao/api';
 export function Tomadores() {
-  const queryClient = useQueryClient();
-  const [novoTomador, setNovoTomador] = useState<NovoTomador>({
-    nome: '',
-    tipoVinculo: 'SERVIDOR',
-    cpf: '',
-    siape: '',
-    telefone: '',
-  });
-
-  const {
-    data: tomadores,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ['tomadores'],
-    queryFn: buscarTomadores,
-  });
-
-  const mutationCriar = useMutation({
-    mutationFn: criarTomador,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] }),
-  });
-
-  const mutationExcluir = useMutation({
-    mutationFn: excluirTomador,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tomadores'] }),
-  });
-
-  const handleSalvar = (e: FormEvent) => {
-    e.preventDefault();
-    mutationCriar.mutate(novoTomador);
-  };
-
-  if (isLoading) return <p>Carregando tomadores...</p>;
-  if (error) return <MensagemErro erro={error} />;
-
+  const lista = useDados<Tomador[]>('tomadores', '/tomadores');
+  const [editor, setEditor] = useState<Tomador | 'novo' | null>(null);
+  const [vinculo, setVinculo] = useState('ALUNO');
+  const [busca, setBusca] = useState('');
+  const t = editor && editor !== 'novo' ? editor : null;
+  const salvar = useSalvar(
+    '/tomadores' + (t ? '/' + t.id : ''),
+    t ? 'PATCH' : 'POST',
+  );
+  const campos: Campo[] = [
+    {
+      nome: 'nome',
+      rotulo: 'Nome completo',
+      obrigatorio: true,
+      valor: t?.nome,
+    },
+    ...(vinculo === 'SERVIDOR'
+      ? [{ nome: 'siape', rotulo: 'SIAPE', obrigatorio: true, valor: t?.siape }]
+      : [
+          {
+            nome: 'cpf',
+            rotulo: 'CPF (11 dígitos)',
+            obrigatorio: true,
+            valor: t?.cpf,
+          },
+        ]),
+    ...(vinculo === 'ALUNO'
+      ? [{ nome: 'curso', rotulo: 'Curso', obrigatorio: true, valor: t?.curso }]
+      : [
+          {
+            nome: 'lotacao',
+            rotulo: 'Lotação',
+            obrigatorio: true,
+            valor: t?.lotacao,
+          },
+          {
+            nome: 'cargo',
+            rotulo: 'Cargo',
+            obrigatorio: true,
+            valor: t?.cargo,
+          },
+        ]),
+    {
+      nome: 'telefone',
+      rotulo: 'Telefone',
+      obrigatorio: vinculo === 'ALUNO',
+      valor: t?.telefone,
+    },
+    {
+      nome: 'email',
+      rotulo: 'E-mail',
+      tipo: 'email',
+      obrigatorio: vinculo !== 'SERVIDOR',
+      valor: t?.email,
+    },
+  ];
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Tomadores</h1>
-
-      {/* Formulário Simples */}
-      <form
-        onSubmit={handleSalvar}
-        className="bg-white p-4 shadow rounded mb-6 flex gap-4 flex-wrap"
-      >
-        <input
-          className="border p-2 rounded"
-          placeholder="Nome"
-          value={novoTomador.nome}
-          onChange={(e) =>
-            setNovoTomador({ ...novoTomador, nome: e.target.value })
-          }
-          required
-        />
-        <select
-          className="border p-2 rounded"
-          value={novoTomador.tipoVinculo}
-          onChange={(e) =>
-            setNovoTomador({
-              ...novoTomador,
-              tipoVinculo: e.target.value as TipoVinculo,
-            })
-          }
-        >
-          <option value="SERVIDOR">Servidor</option>
-          <option value="ALUNO">Aluno</option>
-          <option value="CELETISTA_TERCEIRIZADO">Celetista/Terceirizado</option>
-        </select>
-        {novoTomador.tipoVinculo === 'ALUNO' ? (
-          <input
-            className="border p-2 rounded"
-            placeholder="CPF"
-            value={novoTomador.cpf}
-            onChange={(e) =>
-              setNovoTomador({ ...novoTomador, cpf: e.target.value })
+    <>
+      <Cabecalho
+        titulo="Tomadores"
+        descricao="Pessoas autorizadas a receber bens em empréstimo"
+        acoes={
+          <button
+            className="botao"
+            onClick={() => {
+              setEditor('novo');
+              setVinculo('ALUNO');
+              salvar.reset();
+            }}
+          >
+            Novo tomador
+          </button>
+        }
+      />
+      <MensagemErro erro={lista.error} />
+      {editor && (
+        <>
+          <div className="card painel-detalhe">
+            <label>
+              Tipo de vínculo{' '}
+              <select
+                value={vinculo}
+                onChange={(e) => setVinculo(e.target.value)}
+              >
+                {['ALUNO', 'SERVIDOR', 'CELETISTA_TERCEIRIZADO'].map((v) => (
+                  <option key={v} value={v}>
+                    {rotulo(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <FormularioCadastro
+            key={(t?.id ?? 'novo') + vinculo}
+            titulo={t ? 'Editar tomador' : 'Cadastrar tomador'}
+            campos={campos}
+            enviar={(d) =>
+              salvar.mutate(
+                { ...d, tipoVinculo: vinculo },
+                { onSuccess: () => setEditor(null) },
+              )
             }
-            required
+            fechar={() => setEditor(null)}
+            erro={salvar.error}
+            pendente={salvar.isPending}
           />
-        ) : (
-          <input
-            className="border p-2 rounded"
-            placeholder="SIAPE"
-            value={novoTomador.siape}
-            onChange={(e) =>
-              setNovoTomador({ ...novoTomador, siape: e.target.value })
-            }
-            required
-          />
-        )}
+        </>
+      )}
+      <div className="linha-formulario filtros">
         <input
-          className="border p-2 rounded"
-          placeholder="Telefone"
-          value={novoTomador.telefone}
-          onChange={(e) =>
-            setNovoTomador({ ...novoTomador, telefone: e.target.value })
-          }
+          aria-label="Buscar tomador"
+          placeholder="Buscar pelo nome…"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
         />
-        <button
-          type="submit"
-          className="bg-blue-600 text-white px-4 py-2 rounded"
-        >
-          Adicionar
-        </button>
-      </form>
-
-      {/* Listagem */}
-      <div className="bg-white p-4 shadow rounded">
-        <table className="min-w-full">
-          <thead>
-            <tr className="border-b">
-              <th className="text-left py-2">Nome</th>
-              <th className="text-left py-2">Vínculo</th>
-              <th className="text-left py-2">Documento</th>
-              <th className="text-left py-2">Telefone (LGPD)</th>
-              <th className="text-left py-2">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tomadores?.map((t) => (
-              <tr key={t.id} className="border-b">
-                <td className="py-2">{t.nome}</td>
-                <td className="py-2">{t.tipoVinculo}</td>
-                <td className="py-2">
-                  {t.tipoVinculo === 'ALUNO' ? t.cpf : t.siape}
-                </td>
-                <td className="py-2">{t.telefone}</td>
-                <td className="py-2">
-                  <button
-                    onClick={() => mutationExcluir.mutate(t.id)}
-                    className="text-red-500"
-                  >
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
-    </div>
+      <div className="card">
+        <Tabela
+          linhas={(lista.data ?? []).filter((t) =>
+            t.nome.toLowerCase().includes(busca.toLowerCase()),
+          )}
+          chave={(t) => t.id}
+          vazio={lista.isPending ? 'Carregando…' : 'Nenhum tomador cadastrado.'}
+          colunas={[
+            {
+              titulo: 'Nome',
+              celula: (t) => (
+                <>
+                  <b>{t.nome}</b>
+                  <span className="suave">{t.email}</span>
+                </>
+              ),
+            },
+            { titulo: 'Vínculo', celula: (t) => rotulo(t.tipoVinculo) },
+            {
+              titulo: 'Documento',
+              celula: (t) => (t.tipoVinculo === 'SERVIDOR' ? t.siape : t.cpf),
+            },
+            {
+              titulo: 'Lotação / Curso',
+              celula: (t) => t.curso || t.lotacao || '—',
+            },
+            { titulo: 'Telefone', celula: (t) => t.telefone || '—' },
+            {
+              titulo: 'Ações',
+              celula: (t) => (
+                <button
+                  className="botao secundario pequeno"
+                  onClick={() => {
+                    setEditor(t);
+                    setVinculo(t.tipoVinculo);
+                    salvar.reset();
+                  }}
+                >
+                  Editar
+                </button>
+              ),
+            },
+          ]}
+        />
+      </div>
+    </>
   );
 }

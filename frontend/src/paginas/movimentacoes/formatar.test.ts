@@ -113,6 +113,9 @@ describe('rotuloDoTipo e descreverItem', () => {
 });
 
 describe('podeEstornar', () => {
+  it('não oferece estorno de uma entrada patrimonial', () => {
+    expect(podeEstornar(movimentacao({ bemId: 1 }), ALMOXARIFADO)).toBe(false);
+  });
   it('entrada, saída e transferência ainda não estornadas', () => {
     expect(podeEstornar(movimentacao({}), ALMOXARIFADO)).toBe(true);
     expect(podeEstornar(movimentacao({ tipo: 'SAIDA' }), ALMOXARIFADO)).toBe(

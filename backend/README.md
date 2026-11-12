@@ -235,7 +235,7 @@ mínimo definido. Estoques e produtos com mínimos vinculados continuam
 protegidos contra exclusão pelas FKs existentes.
 
 Os endpoints aparecem na seção **estoques mínimos** do Swagger. O cálculo
-de alertas da Frente 3 usará essa configuração para comparar saldo e mínimo
+de alertas da Frente 3 utiliza essa configuração para comparar saldo e mínimo
 (`saldo <= quantidadeMinima`). O schema e a migration inicial já contêm a
 tabela, a chave única do par e a restrição de quantidade não negativa.
 
@@ -265,3 +265,32 @@ src/prisma/            PrismaService, injetável em qualquer módulo
 src/modules/<modulo>/  um módulo por domínio
 src/generated/         cliente gerado pelo Prisma (fora do git)
 ```
+
+
+## Patrimônio, empréstimos e termos
+
+| Método e rota | Uso |
+| --- | --- |
+| GET /api/bens?estoqueId= | Lista bens nos estoques permitidos |
+| POST /api/bens | Cadastra bem e sua entrada patrimonial |
+| PATCH /api/bens/:id | Edita dados, situação ou transfere o bem; exige gestão |
+| GET /api/bens/:id/historico | Histórico do bem, limitado aos estoques permitidos |
+| GET /api/emprestimos?estoqueId= | Lista empréstimos com número, atraso e permissão de gestão |
+| POST /api/emprestimos | Recebe estoqueId, tomadorId, bemIds, prazoDevolucao opcional e observacoes |
+| POST /api/emprestimos/:id/devolucoes | Recebe itemIds, estadoDevolucao e observacao opcional |
+| GET /api/termos/:id/pdf | PDF do termo; exige gestão no estoque |
+| POST /api/termos/:id/upload | Multipart, campo ficheiro, até 10 MB, PDF/JPEG/PNG |
+| GET /api/termos/:id/assinado | Download autenticado do documento assinado |
+| GET /api/dashboard | Indicadores, saldos, alertas e atrasos dos estoques permitidos |
+| GET /api/configuracoes | Prazo padrão, unidade e ativação de alertas |
+| PATCH /api/configuracoes | Salva configurações; exclusivo de admin |
+
+Empréstimo só aceita bens patrimoniais ativos, disponíveis e da GERINFRA. Prazo omitido usa a configuração; nulo significa indefinido, permitido apenas a servidor. A data deve ser YYYY-MM-DD, a partir do dia atual em Recife. A numeração NNN/AAAA reinicia por ano. Empréstimos e devoluções atualizam bens e movimentações na mesma transação serializável. Conflito de concorrência responde 409.
+
+Bens emprestados são alterados por devolução. Bens baixados ou doados não voltam ao disponível pela edição do cadastro. Entrada patrimonial não pode ser estornada pelo fluxo de consumo. Bens de outro setor admitem apenas atualização de metadados, sem troca de estoque, situação ou proprietário.
+
+Tomadores sem empréstimos formam um cadastro compartilhado para gestores; depois de vinculados, o acesso considera os estoques de seus empréstimos. Escritas exigem gestão; consultas sem gestão recebem CPF e telefone mascarados. Os caminhos físicos dos arquivos não são enviados na listagem de empréstimos. Documentos contêm dados pessoais e exigem gestão, inclusive na leitura.
+
+Configurações ficam na tabela Configuracao (registro único). Auditoria registra usuário, método, caminho e instante de cada escrita HTTP bem-sucedida; não grava corpo, token, CPF ou telefone. Falha de auditoria é registrada pelo servidor sem desfazer uma operação já concluída.
+
+A API escuta em 127.0.0.1 por padrão. Use HOST para escolher outro endereço de escuta. O modo de apresentação usa exclusivamente um banco local separado com sufixo _demo.

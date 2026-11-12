@@ -15,6 +15,24 @@ datasource db {
   provider = "postgresql"
 }
 
+model Configuracao {
+  id                   Int      @id @default(1)
+  prazoPadraoDias       Int      @default(7)
+  unidadeAcautelamento String   @default("DIRETORIA DO CENTRO DE INFORMÁTICA - CIN")
+  alertasAtivos        Boolean  @default(true)
+  atualizadoEm         DateTime @updatedAt
+}
+
+model Auditoria {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  metodo    String
+  caminho   String
+  dataHora  DateTime @default(now())
+
+  @@index([usuarioId, dataHora])
+}
+
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------

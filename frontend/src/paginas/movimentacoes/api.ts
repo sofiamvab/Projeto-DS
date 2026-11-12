@@ -14,6 +14,7 @@ export type TipoMovimentacao =
 export interface EstoqueResumo {
   id: number;
   nome: string;
+  podeGerenciar?: boolean;
 }
 
 // Item de GET /api/estoques/:estoqueId/movimentacoes
@@ -22,6 +23,7 @@ export interface Movimentacao {
   tipo: TipoMovimentacao;
   estoqueId: number;
   estoqueDestinoId: number | null;
+  bemId?: number | null;
   quantidade: number;
   quantidadeContada: number | null;
   dataHora: string;

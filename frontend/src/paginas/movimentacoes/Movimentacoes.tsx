@@ -68,7 +68,7 @@ export function Movimentacoes() {
         titulo="Movimentações"
         descricao="Histórico de entradas, saídas, contagens e transferências"
         acoes={
-          estoque &&
+          estoque?.podeGerenciar &&
           !registrando && (
             <button
               type="button"
@@ -194,6 +194,7 @@ export function Movimentacoes() {
                 {
                   titulo: '',
                   celula: (m) =>
+                    estoque?.podeGerenciar &&
                     podeEstornar(m, estoqueId) && (
                       <button
                         type="button"

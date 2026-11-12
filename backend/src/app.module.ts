@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditoriaInterceptor } from './prisma/auditoria.interceptor';
+import { OperacoesModule } from './modules/operacoes/operacoes.module';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './modules/auth/auth.module';
 import { CategoriasModule } from './modules/categorias/categorias.module';
@@ -28,6 +31,8 @@ import { TermosModule } from './modules/termos/termos.module';
     MovimentacoesModule,
     TomadoresModule,
     TermosModule,
+    OperacoesModule,
   ],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: AuditoriaInterceptor }],
 })
 export class AppModule {}

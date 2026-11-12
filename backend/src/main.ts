@@ -8,6 +8,9 @@ async function bootstrap() {
   configurarApp(app);
 
   const porta = app.get(ConfigService).get<number>('PORT', 3000);
-  await app.listen(porta);
+  await app.listen(
+    porta,
+    app.get(ConfigService).get<string>('HOST', '127.0.0.1'),
+  );
 }
 void bootstrap();

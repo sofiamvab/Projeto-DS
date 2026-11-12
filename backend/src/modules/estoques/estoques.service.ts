@@ -12,11 +12,18 @@ export class EstoquesService {
     private readonly permissoes: PermissoesEstoqueService,
   ) {}
 
-  listar(usuario: UsuarioAutenticado) {
-    return this.prisma.estoque.findMany({
+  async listar(usuario: UsuarioAutenticado) {
+    const estoques = await this.prisma.estoque.findMany({
       where: this.permissoes.estoquesVisiveis(usuario),
       orderBy: { nome: 'asc' },
     });
+    return Promise.all(
+      estoques.map(async (estoque) => ({
+        ...estoque,
+        podeGerenciar:
+          (await this.permissoes.nivel(usuario, estoque.id)) === 'GERENCIAR',
+      })),
+    );
   }
 
   async buscar(id: number, usuario: UsuarioAutenticado) {

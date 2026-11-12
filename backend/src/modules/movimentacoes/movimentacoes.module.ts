@@ -7,5 +7,6 @@ import { SaldosController } from './saldos.controller';
 @Module({
   controllers: [MovimentacoesController, SaldosController, AlertasController],
   providers: [MovimentacoesService],
+  exports: [MovimentacoesService],
 })
 export class MovimentacoesModule {}

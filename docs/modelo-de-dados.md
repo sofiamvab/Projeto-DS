@@ -76,7 +76,7 @@ As demais regras (saldo nunca negativo, campos por tipo de tomador, bem de outro
 
 ## Ainda em aberto
 
-- **Auditoria (a confirmar):** "quem fez" está gravado em movimentações, empréstimos e devoluções; cadastros (estoque, produto, bem) têm só as datas.
-- **Configurações (a confirmar):** prazo padrão de devolução e unidade de acautelamento ficam no `.env`, sem tabela.
+- **Auditoria:** além dos vínculos de usuário de movimentações e empréstimos, a tabela Auditoria registra usuário, método, caminho e data/hora de escritas HTTP, sem conteúdo pessoal.
+- **Configurações:** tabela Configuracao, registro único id=1, com prazoPadraoDias (1–365), unidadeAcautelamento e alertasAtivos. A migration de 22/10/2026 acrescenta Configuracao e Auditoria.
 
 Para mudar o modelo: altere o `schema.prisma`, rode `npx prisma migrate dev --name <descricao>` e sinalize no PR (ver `CONTRIBUTING.md`).

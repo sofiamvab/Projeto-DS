@@ -65,3 +65,12 @@ src/paginas/       um arquivo por tela
 4. Em `src/App.tsx`, troque o `EmConstrucao` daquela rota pelo seu componente.
 
 Quem vê cada tela está em `src/navegacao/telas.ts`. Esconder o menu não é proteção: o backend confere a permissão em toda rota.
+
+
+## Telas entregues para demonstração
+
+Todas as dez rotas do menu estão conectadas: dashboard, estoques, produtos (catálogo/bens/mínimos), movimentações, empréstimos, termos, relatórios, usuários e configurações. Os componentes de gestão ficam em src/paginas/gestao/. A seleção de estoque recebe podeGerenciar da API e os controles de movimentação respeitam esse atributo.
+
+O PDF pode ser visualizado na aplicação ou baixado com token. O upload é multipart e não define manualmente Content-Type. O modo VITE_AUTH_DEV só funciona com import.meta.env.DEV; builds de produção usam Keycloak.
+
+Para a apresentação, use o script e o roteiro de ../docs/APRESENTACAO.md. Para produção, desative AUTH_DEV_USUARIO no backend e configure o Keycloak.

@@ -4,7 +4,6 @@ import { obterToken } from '../../auth/keycloak';
 export interface RespostaUploadDto {
   id: number;
   statusTermo: string;
-  arquivoTermoAssinado: string;
 }
 
 // O PDF não é JSON e a rota exige token, então não dá para usar window.open

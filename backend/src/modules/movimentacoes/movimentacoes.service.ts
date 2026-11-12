@@ -179,6 +179,10 @@ export class MovimentacoesService {
         if (!original) {
           throw new NotFoundException('Movimentação não encontrada.');
         }
+        if (original.bemId)
+          throw new BadRequestException(
+            'Movimentações patrimoniais são corrigidas no cadastro do bem ou no empréstimo.',
+          );
         if (!ESTORNAVEIS.includes(original.tipo)) {
           throw new BadRequestException(
             original.tipo === TipoMovimentacao.AJUSTE_CONTAGEM

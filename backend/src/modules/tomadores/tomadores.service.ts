@@ -1,98 +1,137 @@
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
-  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { Tomador } from '../../generated/prisma/client';
+import type { Tomador } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
+import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
 
+export function validarTomador(t: Partial<Tomador>) {
+  const campos =
+    t.tipoVinculo === 'ALUNO'
+      ? ['nome', 'cpf', 'curso', 'telefone', 'email']
+      : t.tipoVinculo === 'SERVIDOR'
+        ? ['nome', 'siape', 'lotacao', 'cargo']
+        : ['nome', 'cpf', 'lotacao', 'cargo', 'email'];
+  const faltantes = campos.filter(
+    (c) => !String(t[c as keyof Tomador] ?? '').trim(),
+  );
+  if (faltantes.length)
+    throw new BadRequestException(
+      'Preencha os campos obrigatórios: ' + faltantes.join(', ') + '.',
+    );
+}
+
 @Injectable()
 export class TomadoresService {
-  constructor(private prisma: PrismaService) {}
-
-  private mascararDado(
-    dado: string | null,
-    tipo: 'cpf' | 'telefone',
-  ): string | null {
-    if (!dado) return null;
-    if (tipo === 'cpf' && dado.length >= 11) {
-      return `***.${dado.substring(3, 6)}.${dado.substring(6, 9)}-**`;
-    }
-    if (tipo === 'telefone' && dado.length >= 8) {
-      return `(**) *****-${dado.slice(-4)}`;
-    }
-    return dado;
-  }
-
-  private aplicarMascara(tomador: Tomador) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissoes: PermissoesEstoqueService,
+  ) {}
+  private filtro(usuario: UsuarioAutenticado) {
+    if (usuario.papeis.includes('admin')) return {};
     return {
-      ...tomador,
-      cpf: this.mascararDado(tomador.cpf, 'cpf'),
-      telefone: this.mascararDado(tomador.telefone, 'telefone'),
+      OR: [
+        {
+          emprestimos: {
+            some: { estoque: this.permissoes.estoquesVisiveis(usuario) },
+          },
+        },
+        { emprestimos: { none: {} } },
+      ],
     };
   }
-
-  async criar(dto: CriarTomadorDto) {
-    if (dto.cpf) {
-      const existeCpf = await this.prisma.tomador.findUnique({
-        where: { cpf: dto.cpf },
-      });
-      if (existeCpf) throw new ConflictException('CPF já cadastrado.');
-    }
-    if (dto.siape) {
-      const existeSiape = await this.prisma.tomador.findUnique({
-        where: { siape: dto.siape },
-      });
-      if (existeSiape) throw new ConflictException('SIAPE já cadastrado.');
-    }
-    const tomador = await this.prisma.tomador.create({ data: dto });
-    return this.aplicarMascara(tomador);
+  private async exigirAcesso(usuario: UsuarioAutenticado, escrita = false) {
+    if (usuario.papeis.includes('admin')) return;
+    const where = escrita
+      ? this.permissoes.estoquesGerenciaveis(usuario)
+      : this.permissoes.estoquesVisiveis(usuario);
+    if (!(await this.prisma.estoque.count({ where })))
+      throw new ForbiddenException('Sem permissão para acessar tomadores.');
   }
-
-  async listar() {
-    const tomadores = await this.prisma.tomador.findMany();
-    return tomadores.map((t) => this.aplicarMascara(t));
+  private proteger(t: Tomador, completo: boolean) {
+    return completo
+      ? t
+      : {
+          ...t,
+          cpf: t.cpf ? '***.***.***-**' : null,
+          telefone: t.telefone ? '(**) *****-****' : null,
+        };
   }
-
-  async buscarPorId(id: number) {
-    const tomador = await this.prisma.tomador.findUnique({ where: { id } });
-    if (!tomador) throw new NotFoundException('Tomador não encontrado.');
-    return this.aplicarMascara(tomador);
+  async criar(dto: CriarTomadorDto, usuario: UsuarioAutenticado) {
+    await this.exigirAcesso(usuario, true);
+    validarTomador(dto);
+    return this.prisma.tomador.create({ data: dto });
   }
-
-  async atualizar(id: number, dto: AtualizarTomadorDto) {
-    const tomadorExistente = await this.prisma.tomador.findUnique({
-      where: { id },
+  async listar(usuario: UsuarioAutenticado) {
+    await this.exigirAcesso(usuario);
+    const tomadores = await this.prisma.tomador.findMany({
+      where: this.filtro(usuario),
+      orderBy: { nome: 'asc' },
+      include: { emprestimos: { select: { estoqueId: true } } },
     });
-    if (!tomadorExistente)
-      throw new NotFoundException('Tomador não encontrado.');
-
-    if (dto.cpf && dto.cpf !== tomadorExistente.cpf) {
-      const existeCpf = await this.prisma.tomador.findUnique({
-        where: { cpf: dto.cpf },
-      });
-      if (existeCpf) throw new ConflictException('CPF já cadastrado.');
-    }
-    if (dto.siape && dto.siape !== tomadorExistente.siape) {
-      const existeSiape = await this.prisma.tomador.findUnique({
-        where: { siape: dto.siape },
-      });
-      if (existeSiape) throw new ConflictException('SIAPE já cadastrado.');
-    }
-
-    const tomador = await this.prisma.tomador.update({
-      where: { id },
-      data: dto,
+    const gerenciaveis = await this.prisma.estoque.findMany({
+      where: this.permissoes.estoquesGerenciaveis(usuario),
+      select: { id: true },
     });
-    return this.aplicarMascara(tomador);
+    const ids = new Set(gerenciaveis.map((e) => e.id));
+    return tomadores.map(({ emprestimos, ...t }) =>
+      this.proteger(
+        t,
+        usuario.papeis.includes('admin') ||
+          (ids.size > 0 &&
+            (!emprestimos.length ||
+              emprestimos.some((e) => ids.has(e.estoqueId)))),
+      ),
+    );
   }
-
-  async remover(id: number) {
-    const tomador = await this.prisma.tomador.findUnique({ where: { id } });
+  async buscarPorId(id: number, usuario: UsuarioAutenticado) {
+    const tomador = (await this.listar(usuario)).find((t) => t.id === id);
     if (!tomador) throw new NotFoundException('Tomador não encontrado.');
+    return tomador;
+  }
+  private async exigirEdicao(id: number, usuario: UsuarioAutenticado) {
+    await this.exigirAcesso(usuario, true);
+    const t = await this.prisma.tomador.findFirst({
+      where: { id, ...this.filtro(usuario) },
+      include: { _count: { select: { emprestimos: true } } },
+    });
+    if (!t) throw new NotFoundException('Tomador não encontrado.');
+    if (!usuario.papeis.includes('admin') && t._count.emprestimos) {
+      const permitidos = await this.prisma.emprestimo.count({
+        where: {
+          tomadorId: id,
+          estoque: this.permissoes.estoquesGerenciaveis(usuario),
+        },
+      });
+      if (!permitidos)
+        throw new ForbiddenException(
+          'Você não gerencia os empréstimos deste tomador.',
+        );
+    }
+    return t;
+  }
+  async atualizar(
+    id: number,
+    dto: AtualizarTomadorDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    const t = await this.exigirEdicao(id, usuario);
+    validarTomador({ ...t, ...dto });
+    return this.prisma.tomador.update({ where: { id }, data: dto });
+  }
+  async remover(id: number, usuario: UsuarioAutenticado) {
+    await this.exigirEdicao(id, usuario);
+    if (await this.prisma.emprestimo.count({ where: { tomadorId: id } }))
+      throw new BadRequestException(
+        'Tomador com empréstimos não pode ser excluído.',
+      );
     await this.prisma.tomador.delete({ where: { id } });
-    return { message: 'Tomador removido com sucesso.' };
+    return { message: 'Tomador removido.' };
   }
 }

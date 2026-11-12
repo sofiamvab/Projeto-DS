@@ -1,117 +1,79 @@
 # Estoque CIn
 
-Sistema de controle de estoque, patrimônio e empréstimos para setores e laboratórios do CIn/UFPE.
+Sistema de controle de estoque, patrimônio e empréstimos da GERINFRA · CIn/UFPE.
 
-## Stack definida
+## Apresentação local
 
-- **Back-end:** NestJS com Node.js 24.
-- **Front-end:** React.
-- **Autenticação:** Keycloak federado via LDAP institucional.
+No Windows, dê dois cliques em **Abrir apresentacao.cmd**. Ou execute na raiz do repositório, no PowerShell:
 
-## Estrutura do repositório
-
-```text
-backend/       serviços da API NestJS
-frontend/      aplicação React
-docs/          escopo, decisões técnicas, modelo de dados e referências
-CONTRIBUTING.md
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\apresentacao.ps1
 ```
 
-## Estado atual
+Abra **http://localhost:5173**. O roteiro está em [docs/APRESENTACAO.md](docs/APRESENTACAO.md).
 
-O `backend/` tem API NestJS 11, PostgreSQL com Prisma 7, autenticação, grupos e
-permissões por estoque. A entrega de backend da Frente 2 para a Sprint 2 inclui
-CRUD de estoques, categorias e produtos e configuração de mínimo por produto
-e estoque, com testes e documentação no Swagger. Contratos e regras de acesso
-estão em [`backend/README.md`](backend/README.md).
+Requisitos: Node.js 24, npm e PostgreSQL 16 ou superior instalado em `C:\Program Files\PostgreSQL`. O script usa banco separado na porta 55432, API na 3000 e frontend na 5173. Instala dependências ausentes, aplica migrations, compila a API e cria dados fictícios sem apagar registros existentes. A primeira execução precisa de internet para instalar dependências. Depois da preparação, a demonstração funciona sem Keycloak nem internet.
 
-O `frontend/` tem a base React da Frente 5, com login e menu por perfil. As telas
-da Frente 2 ainda estão em construção. Bens patrimoniais, movimentações, cálculo
-de saldo e alertas fazem parte das próximas sprints. Escopo e divisão da equipe estão em
-[`docs/ESCOPO.md`](docs/ESCOPO.md).
+Para encerrar apenas os processos iniciados pelo script e o banco de demonstração:
 
-## Fluxo mínimo previsto
-
-Os requisitos do MVP (estoques, permissões, produtos, bens, movimentações, empréstimos e termo) estão na seção 6.1 do [`docs/ESCOPO.md`](docs/ESCOPO.md).
-
-## Critérios de pronto
-
-- O item cadastrado aparece na listagem.
-- Itens no mínimo ou abaixo ficam sinalizados.
-- O empréstimo reduz o saldo e não permite retirar mais que o disponível.
-- A devolução repõe o saldo uma única vez.
-- Empréstimos vencidos aparecem como atrasados.
-- Outra pessoa consegue instalar e executar o sistema seguindo esta documentação.
-
-## Instalação e execução
-
-Os comandos abaixo executam a API e os cadastros já implementados. O fluxo de
-movimentações e empréstimos será entregue nas próximas sprints.
-
-### Pré-requisitos
-
-- Instale o [Node.js 24 LTS](https://nodejs.org/en/download). O npm é instalado junto com o Node.js.
-- Instale PostgreSQL 16 ou mais novo, crie o banco `estoque_cin` e configure
-  `DATABASE_URL` em `backend/.env` a partir do `.env.example`. O passo a passo
-  está em [`backend/README.md`](backend/README.md).
-- Confira as versões no terminal:
-
-```bash
-node --version
-npm --version
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\apresentacao.ps1 -Parar
 ```
 
-### Clone do repositório
+O login fixo é exclusivo de desenvolvimento. O backend o recusa em produção; o frontend só aceita `VITE_AUTH_DEV=true` no servidor de desenvolvimento. Os dados da pasta `.demo/`, os uploads e os arquivos `.env` não são versionados.
 
-```bash
-git clone https://github.com/sofiamvab/Projeto-DS.git
-cd Projeto-DS
+## Funcionalidades
+
+- Login Keycloak/OIDC, usuários, grupos e permissões por estoque.
+- Cadastros de estoques, categorias, produtos e mínimos.
+- Bens patrimoniais com tombamento ou série, situação, setor proprietário e histórico.
+- Entrada, saída, contagem, transferência, estorno e saldo de materiais de consumo.
+- Bloqueio de saldo negativo e operações em transações serializáveis.
+- Cadastro de alunos, servidores e terceirizados com campos específicos por vínculo.
+- Empréstimos com vários bens, prazo, numeração anual e devolução parcial.
+- PDF conforme o vínculo, pré-visualização, download e upload protegido do assinado.
+- Dashboard com alertas, atrasos e indicadores; relatórios exportáveis em CSV.
+- Configurações persistentes e auditoria das escritas HTTP, sem registrar corpos com dados pessoais.
+
+Os modelos Word oficiais não estão nesta cópia do repositório. O termo gerado é um layout de demonstração com os campos do escopo; texto institucional, título e fidelidade aos três modelos precisam de validação da GERINFRA antes do uso real. LDAP institucional não foi validado nesta máquina. Importação de planilhas reais, QR code, assinatura eletrônica e notificações por e-mail permanecem no planejamento de extras.
+
+## Desenvolvimento normal
+
+Stack: NestJS 11, Prisma 7, PostgreSQL, React, TypeScript e Vite. Sem Docker local.
+
+1. Configure `backend/.env` a partir de `backend/.env.example` com seu banco e Keycloak.
+2. No backend: `npm ci`, `npx prisma migrate deploy` e `npm run start:dev`.
+3. Configure `frontend/.env.local` a partir do exemplo. No frontend: `npm ci` e `npm run dev`.
+
+Swagger: http://localhost:3000/api/docs. Healthcheck: http://localhost:3000/api/health.
+
+## Verificação
+
+No backend:
+
+```powershell
+npx eslint "{src,test}/**/*.ts"
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+npm run build
 ```
 
-Como o repositório é privado, é necessário ter acesso à conta GitHub para cloná-lo.
+No frontend:
 
-### Back-end — NestJS 11
-
-No terminal, a partir da raiz do repositório:
-
-```bash
-cd backend
-npm ci
-npx prisma migrate deploy
-npm run start:dev
+```powershell
+npx eslint .
+npm test
+npm run build
 ```
 
-A API usa o prefixo `/api`; o Swagger fica em `http://localhost:3000/api/docs`
-e o healthcheck em `http://localhost:3000/api/health`. Banco, variáveis e login:
-[`backend/README.md`](backend/README.md).
-
-### Front-end — React com Vite
-
-Em outro terminal, a partir da raiz do repositório:
-
-```bash
-cd frontend
-cp .env.example .env.local
-npm ci
-npm run dev
-```
-
-Abra `http://localhost:5173`. Login e variáveis: [`frontend/README.md`](frontend/README.md).
-
-### Autenticação
-
-Em produção, o login usa o Keycloak institucional federado ao LDAP. Em desenvolvimento, sem acesso ao LDAP da UFPE, a equipe usa um Keycloak local com um usuário de teste por perfil: instalação e senhas em [`docs/keycloak/README.md`](docs/keycloak/README.md). Não coloque credenciais reais ou segredos no repositório.
-
-Para desenvolver os cadastros sem Keycloak, configure `AUTH_DEV_USUARIO=admin`
-no `.env`, conforme [`backend/README.md`](backend/README.md). Esse modo é
-exclusivo de desenvolvimento e não pode ser usado com `NODE_ENV=production`.
-
-As dependências geradas ficam nos `package.json` de cada aplicação. Adicione novas bibliotecas ao manifesto correspondente quando forem escolhidas para implementar as funcionalidades do projeto.
+Os testes de integração precisam de PostgreSQL com migrations aplicadas. Use um banco destinado a testes, não um banco de produção.
 
 ## Documentação
 
-- [`docs/ESCOPO.md`](docs/ESCOPO.md): escopo, modelo de dados, regras de negócio e divisão da equipe (fonte de verdade).
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): regras de contribuição.
-- [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md): entidades e regras de consistência.
-- [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md): decisões e pontos pendentes de arquitetura.
-- [`docs/revisao-sprint2-frente2.md`](docs/revisao-sprint2-frente2.md): revisão do backend da Frente 2, correções e resultados de validação.
+- [Escopo e divisão das frentes](docs/ESCOPO.md)
+- [Preparação e roteiro de apresentação](docs/APRESENTACAO.md)
+- [Contratos da API](backend/README.md)
+- [Frontend](frontend/README.md)
+- [Decisões técnicas](docs/decisoes-tecnicas.md)
+- [Modelo de dados](docs/modelo-de-dados.md)
+- [Contribuição](CONTRIBUTING.md)

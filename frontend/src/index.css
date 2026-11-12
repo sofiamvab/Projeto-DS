@@ -459,3 +459,40 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* Painéis de operação */
+main { max-width: 1440px; width: 100%; }
+a.botao { text-decoration: none; text-align: center; }
+.metricas { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin-bottom: 24px; }
+.metrica { display: flex; flex-direction: column; gap: 12px; border-top: 3px solid #557ab4; }
+.metrica > span { color: var(--texto-suave); font-size: 13px; }
+.metrica strong { font-size: 36px; letter-spacing: -1px; line-height: 1; }
+.metrica small { color: var(--texto-suave); font-size: 11px; }
+.grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 18px; margin-top: 20px; }
+.estoque-card { display: flex; flex-direction: column; gap: 12px; }
+.estoque-card p { margin: 0; }
+.rodape-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--linha); }
+.grade-formulario { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 10px 0; }
+.grade-formulario input, .grade-formulario select { width: 100%; }
+.formulario { margin-bottom: 22px; }
+.painel-detalhe { margin-top: 22px; }
+.mensagem-sucesso { background: var(--verde-fundo); color: var(--verde); border-radius: 9px; padding: 12px 16px; font-size: 13px; }
+fieldset { border: 1px solid var(--linha); border-radius: 10px; padding: 16px; }
+legend { font-size: 13px; color: var(--texto-suave); padding: 0 6px; }
+.formulario label.opcao-check { flex-direction: row; align-items: center; padding: 8px 0; color: var(--texto); }
+input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--azul); }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #8facdf; outline-offset: 3px; }
+td b { font-weight: 600; }
+.card > .titulo-com-acao { margin-bottom: 14px; }
+@media (max-width:1100px) { .metricas { grid-template-columns: repeat(2,minmax(0,1fr)); } main { padding: 28px 24px; } }
+@media (max-width:600px) { .metricas, .grade-formulario { grid-template-columns: 1fr; } main { padding: 22px 16px; } .cabecalho h1 { font-size: 24px; } .metricas { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .metrica { padding: 16px; } .metrica strong { font-size: 28px; } }
+
+.filtros input[type=text], .filtros input:not([type]) { flex: 1 1 280px; max-width: 560px; }
+
+.modal-fundo { position:fixed; inset:0; z-index:100; background:#0f2a52b8; display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal-documento { width:min(100%,960px); height:90vh; background:var(--cartao); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:14px; }
+.modal-documento h2 { margin:0; font-size:16px; }
+.modal-documento iframe { width:100%; flex:1; border:1px solid var(--linha); border-radius:8px; }
+
+.previa-pdf { flex:1; overflow:auto; background:#dfe4ec; border-radius:8px; padding:16px; }
+.previa-pdf canvas { display:block; width:100%; height:auto; background:white; margin:0 auto 16px; box-shadow:0 2px 10px #0f2a5220; }

@@ -34,7 +34,7 @@ export function Layout({ usuario }: { usuario: UsuarioLogado }) {
               : 'Sem acesso a estoques'}
           </span>
           {modoDev ? (
-            <span className="dev">modo desenvolvimento</span>
+            <span className="dev">ambiente de demonstração</span>
           ) : (
             <button type="button" onClick={sair}>
               Sair

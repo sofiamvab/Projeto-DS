@@ -77,6 +77,7 @@ export function descreverItem(m: Movimentacao, estoqueId: number) {
 export function podeEstornar(m: Movimentacao, estoqueId: number) {
   return (
     ['ENTRADA', 'SAIDA', 'TRANSFERENCIA'].includes(m.tipo) &&
+    !m.bemId &&
     !m.estorno &&
     m.estoqueId === estoqueId
   );

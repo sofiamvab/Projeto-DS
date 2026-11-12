@@ -2,7 +2,8 @@ import Keycloak from 'keycloak-js';
 
 // Com VITE_AUTH_DEV=true o front não fala com o Keycloak; quem decide o
 // usuário é o backend (AUTH_DEV_USUARIO). Só para desenvolvimento.
-export const modoDev = import.meta.env.VITE_AUTH_DEV === 'true';
+export const modoDev =
+  import.meta.env.DEV && import.meta.env.VITE_AUTH_DEV === 'true';
 
 const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL,

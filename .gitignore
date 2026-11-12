@@ -13,3 +13,6 @@ uploads/
 
 # Cliente do Prisma (gerado por `npx prisma generate`)
 backend/src/generated/
+
+# Ambiente isolado de apresentação
+.demo/
