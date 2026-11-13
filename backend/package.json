@@ -18,7 +18,9 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "test:v1": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c test/jest-sprint3.json test/v1-llm --coverage --coverageDirectory ../docs/testes/relatorios/v1 --passWithNoTests",
+    "test:v2": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c test/jest-sprint3.json test/v2 --coverage --coverageDirectory ../docs/testes/relatorios/v2 --passWithNoTests"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

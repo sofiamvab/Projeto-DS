@@ -1,0 +1,18 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testRegex": "\\.spec\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "moduleNameMapper": {
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "collectCoverageFrom": [
+    "src/modules/movimentacoes/movimentacoes.service.ts",
+    "src/modules/operacoes/operacoes.service.ts",
+    "src/modules/estoques-minimos/estoques-minimos.service.ts"
+  ],
+  "coverageReporters": ["html", "text-summary", "json-summary"]
+}
