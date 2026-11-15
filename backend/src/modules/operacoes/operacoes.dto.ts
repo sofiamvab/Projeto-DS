@@ -16,21 +16,27 @@ import {
   Min,
 } from 'class-validator';
 import { SituacaoBem } from '../../generated/prisma/client';
-import { limparTexto } from '../tomadores/dto/criar-tomador.dto';
+import {
+  limparTexto,
+  limparTextoAnulavel,
+} from '../tomadores/dto/criar-tomador.dto';
 
 export class CriarBemDto {
   @IsInt() @Min(1) produtoId!: number;
   @IsInt() @Min(1) estoqueId!: number;
-  @Transform(limparTexto)
+  // Identificadores do bem (ESCOPO 4): um dos dois é obrigatório, e os dois
+  // aceitam nulo no banco. Em branco vira `null` para que a edição consiga
+  // apagá-los de verdade — quem barra ficar sem nenhum é o service.
+  @Transform(limparTextoAnulavel)
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  tombamento?: string;
-  @Transform(limparTexto)
+  tombamento?: string | null;
+  @Transform(limparTextoAnulavel)
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  numeroSerie?: string;
+  numeroSerie?: string | null;
   @IsOptional() @IsString() @MaxLength(200) localizacao?: string;
   @IsOptional() @IsString() @MaxLength(100) codigoUnidadeSipac?: string;
   @IsOptional() @IsString() @MaxLength(200) unidadeAdministrativa?: string;
