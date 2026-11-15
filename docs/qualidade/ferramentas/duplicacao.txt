@@ -1,0 +1,34 @@
+Arquivos: 79 · linhas significativas: 3020 · janela: 5 linhas
+Blocos duplicados: 32
+- modules/auth/somente-admin.guard.ts:2-8  ≈  modules/catalogo/catalogo.guard.ts:2-8
+- modules/catalogo/identificador-catalogo.dto.ts:7-12  ≈  modules/estoques/dto/identificador-estoque.dto.ts:7-12  ≈  modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:7-12  ≈  modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:18-23  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:7-12  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:18-23  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:29-34
+- modules/catalogo/identificador-catalogo.dto.ts:8-13  ≈  modules/estoques/dto/identificador-estoque.dto.ts:8-13
+- modules/categorias/categorias.controller.ts:2-8  ≈  modules/estoques/estoques.controller.ts:2-8  ≈  modules/estoques-minimos/estoques-minimos.controller.ts:2-8  ≈  modules/grupos/grupos.controller.ts:2-8  ≈  modules/produtos/produtos.controller.ts:2-8
+- modules/categorias/categorias.controller.ts:5-10  ≈  modules/estoques/estoques.controller.ts:5-10  ≈  modules/produtos/produtos.controller.ts:5-10
+- modules/categorias/categorias.controller.ts:7-11  ≈  modules/estoques/estoques.controller.ts:7-11
+- modules/categorias/dto/criar-categoria.dto.ts:7-13  ≈  modules/estoques/dto/criar-estoque.dto.ts:7-13
+- modules/estoques/dto/atualizar-estoque.dto.ts:6-11  ≈  modules/produtos/dto/atualizar-produto.dto.ts:6-11
+- modules/estoques/dto/identificador-estoque.dto.ts:6-11  ≈  modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:6-11  ≈  modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:17-22  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:6-11  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:17-22  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:28-33
+- modules/estoques/estoques.controller.ts:13-17  ≈  modules/movimentacoes/alertas.controller.ts:3-7  ≈  modules/movimentacoes/saldos.controller.ts:3-7
+- modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:8-13  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:8-13
+- modules/estoques-minimos/dto/parametros-estoque-minimo.dto.ts:19-24  ≈  modules/movimentacoes/dto/parametros-movimentacao.dto.ts:19-24
+- modules/estoques-minimos/estoques-minimos.controller.ts:13-18  ≈  modules/movimentacoes/movimentacoes.controller.ts:6-11
+- modules/estoques-minimos/estoques-minimos.service.ts:8-12  ≈  modules/movimentacoes/movimentacoes.service.ts:39-43
+- modules/movimentacoes/dto/estornar-movimentacao.dto.ts:10-15  ≈  modules/produtos/dto/criar-produto.dto.ts:27-32
+- modules/movimentacoes/dto/listar-movimentacoes.dto.ts:22-26  ≈  modules/movimentacoes/dto/listar-saldos.dto.ts:19-23  ≈  modules/produtos/dto/listar-produtos.dto.ts:27-31
+- modules/movimentacoes/dto/listar-movimentacoes.dto.ts:23-27  ≈  modules/movimentacoes/dto/listar-movimentacoes.dto.ts:50-54  ≈  modules/movimentacoes/dto/listar-saldos.dto.ts:20-24  ≈  modules/produtos/dto/listar-produtos.dto.ts:28-32
+- modules/movimentacoes/dto/listar-saldos.dto.ts:4-8  ≈  modules/movimentacoes/dto/registrar-contagem.dto.ts:4-8  ≈  modules/movimentacoes/dto/registrar-saida.dto.ts:5-9  ≈  modules/produtos/dto/listar-produtos.dto.ts:6-10
+- modules/movimentacoes/dto/listar-saldos.dto.ts:5-10  ≈  modules/movimentacoes/dto/registrar-contagem.dto.ts:5-10  ≈  modules/movimentacoes/dto/registrar-saida.dto.ts:6-11  ≈  modules/operacoes/operacoes.dto.ts:12-17  ≈  modules/produtos/dto/criar-produto.dto.ts:7-12  ≈  modules/produtos/dto/listar-produtos.dto.ts:7-12
+- modules/movimentacoes/dto/listar-saldos.dto.ts:13-17  ≈  modules/produtos/dto/listar-produtos.dto.ts:16-20
+- modules/movimentacoes/dto/listar-saldos.dto.ts:21-25  ≈  modules/produtos/dto/listar-produtos.dto.ts:29-33
+- modules/movimentacoes/dto/registrar-contagem.dto.ts:14-18  ≈  modules/movimentacoes/dto/registrar-saida.dto.ts:14-18
+- modules/movimentacoes/dto/registrar-contagem.dto.ts:34-42  ≈  modules/movimentacoes/dto/registrar-saida.dto.ts:39-47
+- modules/movimentacoes/dto/registrar-entrada.dto.ts:11-18  ≈  modules/movimentacoes/dto/registrar-entrada.dto.ts:25-32
+- modules/movimentacoes/movimentacoes.service.ts:2-6  ≈  modules/operacoes/operacoes.service.ts:2-6
+- modules/movimentacoes/movimentacoes.service.ts:88-93  ≈  modules/movimentacoes/movimentacoes.service.ts:119-124  ≈  modules/movimentacoes/movimentacoes.service.ts:162-167  ≈  modules/movimentacoes/movimentacoes.service.ts:539-544
+- modules/operacoes/operacoes.controller.ts:2-7  ≈  modules/usuarios/usuarios.controller.ts:2-7
+- modules/operacoes/operacoes.controller.ts:10-21  ≈  modules/operacoes/operacoes.service.ts:6-18
+- modules/operacoes/operacoes.dto.ts:9-15  ≈  modules/produtos/dto/criar-produto.dto.ts:4-10
+- modules/operacoes/operacoes.dto.ts:50-54  ≈  modules/operacoes/operacoes.dto.ts:60-64
+- modules/operacoes/operacoes.service.ts:84-88  ≈  modules/operacoes/operacoes.service.ts:271-275
+- modules/operacoes/operacoes.service.ts:136-140  ≈  modules/operacoes/operacoes.service.ts:407-411
