@@ -187,5 +187,8 @@ para o backend NestJS descrito abaixo (sistema de estoque e empréstimos da GERI
 
 ## Etapa 4 — Melhoria da v2
 
+A v2 também foi escrita com a LLM (Claude Opus 5.5, `claude-opus-5-5`, via Claude Code, 14/11/2026). A diferença em relação à Etapa 2: aqui a LLM **viu a matriz**, a medição da v1 (`indicadores.md`) e o código, e cada teste novo precisou citar o caso da matriz (CT-x-nn) de onde vem o resultado esperado.
+
 | Rodada | Prompt (texto completo) | Resumo da resposta | Problemas observados |
 | --- | --- | --- | --- |
+| 1 | "Leia @PLANO-SPRINT3.md e execute [a Fase 4]" → "mantem como duvida e siga. Tente fazer logo tudo que falta pro projeto" (as dúvidas da matriz ficam com o resultado que a matriz já usa) | Copiou a v1 para `test/v2/`, removeu os 2 testes de oráculo errado ou detalhe de implementação, corrigiu 3 (2 triviais e o mock `? 4 : 4`), rotulou nos comentários os 20 testes que vêm de dúvidas e escreveu 65 testes novos (`movimentacoes.estado.spec.ts`, `operacoes.lacunas.spec.ts`) e um banco em memória (`apoio/banco-em-memoria.ts`). Resultado: 242 testes, 2 falhas esperadas. | Ao ler `atualizarBem` para escrever o CT-C-18, a LLM percebeu que `null` passa pela checagem de tombamento/série; o teste CT-C-17 com `null` confirmou o defeito D-01. O banco em memória reproduz só as consultas que o service faz; se a consulta mudar (ex.: refatoração do `where`), o falso precisa acompanhar. 1 erro de lint (`prefer-promise-reject-errors`) corrigido na mesma rodada. |

@@ -10,21 +10,21 @@
 
 | Indicador | v1 (LLM) | v2 (revisada) |
 | --- | --- | --- |
-| Testes gerados | 179 (3 arquivos, 2.330 linhas) | (preencher) |
-| Testes passando | 179 | (preencher) |
-| Testes falhando | 0 | (preencher) |
-| Testes que não compilam / suítes que não carregam | 0 / 0 | (preencher) |
-| Cobertura de linhas | 87,46% (286/327), com 0 falhas | (preencher) |
-| Cobertura de branches | 80,53% (240/298), com 0 falhas | (preencher) |
-| Cobertura de requisitos (CAs) | 57,1% (28/49) por completo; 89,8% (44/49) com ao menos um caso | (preencher) |
-| Cobertura de partições | 81,6% (84/103); 89,3% (92/103) contando as parciais | (preencher) |
-| Cobertura de valores-limite | 76,9% (20/26); 96,2% (25/26) contando os parciais | (preencher) |
-| Casos de teste da matriz cobertos | 80,6% (104/129); 23 parciais, 12 não cobertos | (preencher) |
-| Testes sem asserção | 0 | (preencher) |
-| Testes com asserção trivial | 2 | (preencher) |
-| Testes com asserção sobre detalhe de implementação | 5 | (preencher) |
-| Testes com oráculo copiado do código | 21 (1 contradiz o ESCOPO) | (preencher) |
-| Defeitos reais encontrados | 0 | (preencher) |
+| Testes gerados | 179 (3 arquivos, 2.330 linhas) | 242 (177 da v1, sendo 3 corrigidos; 2 da v1 substituídos; 65 novos) |
+| Testes passando | 179 | 240 |
+| Testes falhando | 0 | 2 (de propósito: documentam D-01 e S-01) |
+| Testes que não compilam / suítes que não carregam | 0 / 0 | 0 / 0 |
+| Cobertura de linhas | 87,46% (286/327), com 0 falhas | 94,80% (310/327), com 2 falhas |
+| Cobertura de branches | 80,53% (240/298), com 0 falhas | 88,59% (264/298), com 2 falhas |
+| Cobertura de requisitos (CAs) | 57,1% (28/49) por completo; 89,8% (44/49) com ao menos um caso | 100% (49/49) |
+| Cobertura de partições | 81,6% (84/103); 89,3% (92/103) contando as parciais | 100% (103/103) |
+| Cobertura de valores-limite | 76,9% (20/26); 96,2% (25/26) contando os parciais | 100% (26/26) |
+| Casos de teste da matriz cobertos | 80,6% (104/129); 23 parciais, 12 não cobertos | 100% (129/129) |
+| Testes sem asserção | 0 | 0 |
+| Testes com asserção trivial | 2 | 0 |
+| Testes com asserção sobre detalhe de implementação | 5 | 4 (mantidos da v1; o CA de cada um agora também tem teste de comportamento) |
+| Testes com oráculo copiado do código | 21 (1 contradiz o ESCOPO) | 20, todos rotulados no comentário como "dúvida nº N" ou "regra do código, fora do ESCOPO"; 0 contradizem o ESCOPO |
+| Defeitos reais encontrados | 0 | 1 confirmado (D-01) + 1 suspeita (S-01) |
 
 Como contar:
 
@@ -98,6 +98,31 @@ Testes cujo resultado esperado vem do comportamento do código e não de uma reg
 Não entram na contagem: regras que o ESCOPO traz (ex.: GERENCIAR só na origem da transferência, §5.3; fuso America/Recife, §7) e limites de DTO que a matriz também usa (inteiro de 32 bits).
 
 **Requisito escrito sem teste:** a exceção "ou o setor dono do estoque" do ESCOPO 5.4 (dúvida nº 7) não tem nenhum teste na v1.
+
+## v2 — medição de 14/11/2026 (`npm run test:v2`)
+
+Relatório HTML: `docs/testes/relatorios/v2/index.html`.
+
+| Arquivo | Linhas v1 → v2 | Branches v1 → v2 | Funções v1 → v2 |
+| --- | --- | --- | --- |
+| `estoques-minimos.service.ts` | 95,83% → 95,83% | 81,25% → 81,25% | 100% → 100% |
+| `movimentacoes.service.ts` | 92,50% → 93,75% | 77,95% → 82,67% | 94,28% → 97,14% |
+| `operacoes.service.ts` | 80,41% → 95,80% | 82,58% → 94,19% | 57,14% → 91,42% |
+| **Total** | **87,46% → 94,80%** | **80,53% → 88,59%** | **77,63% → 94,73%** |
+
+Composição da v2 (`backend/test/v2/`):
+
+| Arquivo | Testes | Origem |
+| --- | --- | --- |
+| `movimentacoes.service.spec.ts` | 80 | v1 sem os 2 testes substituídos; mínimo por estoque corrigido; comentários das dúvidas rotulados |
+| `operacoes.service.spec.ts` | 82 | v1 com as 2 asserções triviais trocadas pelo prazo gravado; comentários rotulados |
+| `estoques-minimos.service.spec.ts` | 15 | v1 sem mudança |
+| `movimentacoes.estado.spec.ts` | 37 | novo: saldo, estorno, alertas e etiqueta "Baixo" sobre um banco em memória (`apoio/banco-em-memoria.ts`) |
+| `operacoes.lacunas.spec.ts` | 28 | novo: edição de bens, empréstimo com vários bens, numeração 099/100, devolução do último item, dashboard |
+
+O que continua sem execução está fora das user stories escolhidas: `listarMovimentacoes` (histórico com filtros), `historicoBem`, `salvarConfiguracao` e o filtro por estoque de `listarBens`.
+
+Os 2 testes que falham são falhas **esperadas**: o resultado vem do requisito e o código diverge dele (ver `defeitos.md`). Eles não estão marcados como `it.failing` para que a falha apareça na execução.
 
 ## Resumo para a Etapa 4
 
