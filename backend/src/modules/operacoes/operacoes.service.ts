@@ -4,9 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { NivelPermissao, Prisma } from '../../generated/prisma/client';
+import {
+  NivelPermissao,
+  Prisma,
+  SituacaoBem,
+  StatusEmprestimo,
+  StatusTermo,
+  TipoControle,
+  TipoMovimentacao,
+  TipoVinculo,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
+import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
 import { validarTomador } from '../tomadores/tomadores.service';
@@ -34,6 +44,21 @@ export const hojeRecife = () =>
   }).format(new Date());
 export const numeroTermo = (e: { numero: number; ano: number }) =>
   String(e.numero).padStart(3, '0') + '/' + e.ano;
+
+// Setor padrão dos bens (ESCOPO 4). Bens de outro setor estão só sob guarda
+// e não podem ser emprestados nem movimentados pela GERINFRA (RF15).
+export const SETOR_GERINFRA = 'GERINFRA';
+const ehDaGerinfra = (setor: string) => setor.toUpperCase() === SETOR_GERINFRA;
+
+// Situações aceitas no cadastro e situações que encerram o ciclo do bem.
+const SITUACOES_INICIAIS: SituacaoBem[] = [
+  SituacaoBem.DISPONIVEL,
+  SituacaoBem.EM_USO,
+];
+const SITUACOES_FINAIS: SituacaoBem[] = [
+  SituacaoBem.BAIXADO,
+  SituacaoBem.DOADO,
+];
 
 @Injectable()
 export class OperacoesService {
@@ -101,7 +126,7 @@ export class OperacoesService {
     );
     if (!dto.tombamento && !dto.numeroSerie)
       throw new BadRequestException('Informe tombamento ou número de série.');
-    if (dto.situacao && !['DISPONIVEL', 'EM_USO'].includes(dto.situacao))
+    if (dto.situacao && !SITUACOES_INICIAIS.includes(dto.situacao))
       throw new BadRequestException(
         'Cadastre o bem como disponível ou em uso.',
       );
@@ -117,7 +142,7 @@ export class OperacoesService {
       if (
         !estoque.ativo ||
         !produto.ativo ||
-        produto.tipoControle !== 'PATRIMONIAL'
+        produto.tipoControle !== TipoControle.PATRIMONIAL
       )
         throw new BadRequestException(
           'Selecione estoque ativo e produto patrimonial ativo.',
@@ -125,14 +150,14 @@ export class OperacoesService {
       const bem = await tx.bem.create({
         data: {
           ...dto,
-          setorProprietario: dto.setorProprietario?.trim() || 'GERINFRA',
+          setorProprietario: dto.setorProprietario?.trim() || SETOR_GERINFRA,
         },
         include: { produto: true, estoque: true },
       });
-      if (bem.setorProprietario.toUpperCase() === 'GERINFRA')
+      if (ehDaGerinfra(bem.setorProprietario))
         await tx.movimentacao.create({
           data: {
-            tipo: 'ENTRADA',
+            tipo: TipoMovimentacao.ENTRADA,
             produtoId: bem.produtoId,
             bemId: bem.id,
             estoqueId: bem.estoqueId,
@@ -168,12 +193,12 @@ export class OperacoesService {
         throw new ConflictException(
           'O bem foi transferido durante a operação. Atualize a página.',
         );
-      if (bem.situacao === 'EMPRESTADO')
+      if (bem.situacao === SituacaoBem.EMPRESTADO)
         throw new ConflictException(
           'Devolva o bem antes de alterar seu cadastro.',
         );
       if (
-        ['BAIXADO', 'DOADO'].includes(bem.situacao) &&
+        SITUACOES_FINAIS.includes(bem.situacao) &&
         ((dto.situacao && dto.situacao !== bem.situacao) ||
           (dto.estoqueId && dto.estoqueId !== bem.estoqueId))
       )
@@ -184,7 +209,7 @@ export class OperacoesService {
         throw new BadRequestException(
           'O produto de um bem com histórico não pode ser alterado.',
         );
-      if (dto.situacao === 'EMPRESTADO')
+      if (dto.situacao === SituacaoBem.EMPRESTADO)
         throw new BadRequestException(
           'Use o módulo de empréstimos para emprestar o bem.',
         );
@@ -193,7 +218,7 @@ export class OperacoesService {
         !(dto.numeroSerie ?? bem.numeroSerie)
       )
         throw new BadRequestException('Informe tombamento ou número de série.');
-      const terceiro = bem.setorProprietario.toUpperCase() !== 'GERINFRA';
+      const terceiro = !ehDaGerinfra(bem.setorProprietario);
       if (
         terceiro &&
         ((dto.estoqueId && dto.estoqueId !== bem.estoqueId) ||
@@ -214,7 +239,7 @@ export class OperacoesService {
           );
         await tx.movimentacao.create({
           data: {
-            tipo: 'TRANSFERENCIA',
+            tipo: TipoMovimentacao.TRANSFERENCIA,
             produtoId: bem.produtoId,
             bemId: id,
             estoqueId: bem.estoqueId,
@@ -224,10 +249,13 @@ export class OperacoesService {
           },
         });
       }
-      if (dto.situacao === 'BAIXADO' && bem.situacao !== 'BAIXADO')
+      if (
+        dto.situacao === SituacaoBem.BAIXADO &&
+        bem.situacao !== SituacaoBem.BAIXADO
+      )
         await tx.movimentacao.create({
           data: {
-            tipo: 'BAIXA',
+            tipo: TipoMovimentacao.BAIXA,
             produtoId: bem.produtoId,
             bemId: id,
             estoqueId: dto.estoqueId ?? bem.estoqueId,
@@ -290,7 +318,7 @@ export class OperacoesService {
       termoAssinadoDisponivel: !!e.arquivoTermoAssinado,
       numeroTermo: numeroTermo(e),
       atrasado:
-        e.status !== 'DEVOLVIDO' &&
+        e.status !== StatusEmprestimo.DEVOLVIDO &&
         !!e.prazoDevolucao &&
         e.prazoDevolucao.toISOString().slice(0, 10) < hojeRecife(),
       podeGerenciar: ids.has(e.estoqueId),
@@ -327,7 +355,7 @@ export class OperacoesService {
       });
       if (!tomador) throw new NotFoundException('Tomador não encontrado.');
       const acessivel =
-        usuario.papeis.includes('admin') ||
+        usuario.papeis.includes(PAPEL_ADMIN) ||
         !(await tx.emprestimo.count({ where: { tomadorId: tomador.id } })) ||
         !!(await tx.emprestimo.count({
           where: {
@@ -350,16 +378,19 @@ export class OperacoesService {
         bens.length !== dto.bemIds.length ||
         bens.some(
           (b) =>
-            b.situacao !== 'DISPONIVEL' ||
-            b.setorProprietario.toUpperCase() !== 'GERINFRA' ||
+            b.situacao !== SituacaoBem.DISPONIVEL ||
+            !ehDaGerinfra(b.setorProprietario) ||
             !b.produto.ativo ||
-            b.produto.tipoControle !== 'PATRIMONIAL',
+            b.produto.tipoControle !== TipoControle.PATRIMONIAL,
         )
       )
         throw new ConflictException(
           'Escolha apenas bens disponíveis da GERINFRA neste estoque.',
         );
-      if (dto.prazoDevolucao === null && tomador.tipoVinculo !== 'SERVIDOR')
+      if (
+        dto.prazoDevolucao === null &&
+        tomador.tipoVinculo !== TipoVinculo.SERVIDOR
+      )
         throw new BadRequestException(
           'Prazo indefinido é permitido somente para servidores.',
         );
@@ -399,11 +430,11 @@ export class OperacoesService {
       for (const bem of bens) {
         await tx.bem.update({
           where: { id: bem.id },
-          data: { situacao: 'EMPRESTADO' },
+          data: { situacao: SituacaoBem.EMPRESTADO },
         });
         await tx.movimentacao.create({
           data: {
-            tipo: 'EMPRESTIMO',
+            tipo: TipoMovimentacao.EMPRESTIMO,
             produtoId: bem.produtoId,
             bemId: bem.id,
             estoqueId: bem.estoqueId,
@@ -443,11 +474,11 @@ export class OperacoesService {
         });
         await tx.bem.update({
           where: { id: item.bemId },
-          data: { situacao: 'DISPONIVEL' },
+          data: { situacao: SituacaoBem.DISPONIVEL },
         });
         await tx.movimentacao.create({
           data: {
-            tipo: 'DEVOLUCAO',
+            tipo: TipoMovimentacao.DEVOLUCAO,
             produtoId: item.bem.produtoId,
             bemId: item.bemId,
             estoqueId: e.estoqueId,
@@ -463,7 +494,11 @@ export class OperacoesService {
       });
       return tx.emprestimo.update({
         where: { id },
-        data: { status: restantes ? 'DEVOLVIDO_PARCIAL' : 'DEVOLVIDO' },
+        data: {
+          status: restantes
+            ? StatusEmprestimo.DEVOLVIDO_PARCIAL
+            : StatusEmprestimo.DEVOLVIDO,
+        },
       });
     });
   }
@@ -499,18 +534,21 @@ export class OperacoesService {
       totalProdutos: produtos.size,
       totalBens: bens.length,
       movimentosHoje,
-      emprestimosAbertos: emprestimos.filter((e) => e.status !== 'DEVOLVIDO')
-        .length,
+      emprestimosAbertos: emprestimos.filter(
+        (e) => e.status !== StatusEmprestimo.DEVOLVIDO,
+      ).length,
       alertas: config.alertasAtivos ? alertas : [],
       saldos,
       atrasados: emprestimos.filter((e) => e.atrasado),
       ultimosEmprestimos: emprestimos.slice(0, 5),
-      termosPendentes: emprestimos.filter((e) => e.statusTermo !== 'ASSINADO'),
+      termosPendentes: emprestimos.filter(
+        (e) => e.statusTermo !== StatusTermo.ASSINADO,
+      ),
       estoques: estoques.map((e) => ({
         ...e,
         bens: bens.filter((b) => b.estoqueId === e.id).length,
         emprestados: bens.filter(
-          (b) => b.estoqueId === e.id && b.situacao === 'EMPRESTADO',
+          (b) => b.estoqueId === e.id && b.situacao === SituacaoBem.EMPRESTADO,
         ).length,
       })),
     };
