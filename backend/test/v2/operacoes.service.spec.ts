@@ -12,7 +12,6 @@ import { validate } from 'class-validator';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { PermissoesEstoqueService } from '../../src/modules/auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../../src/modules/auth/usuario-autenticado';
-import { MovimentacoesService } from '../../src/modules/movimentacoes/movimentacoes.service';
 import {
   ConfiguracaoDto,
   CriarBemDto,
@@ -190,7 +189,7 @@ describe('OperacoesService (v1-llm)', () => {
         estoquesVisiveis: jest.fn().mockReturnValue({}),
         estoquesGerenciaveis: jest.fn().mockReturnValue({}),
       } as unknown as PermissoesEstoqueService,
-      {} as unknown as MovimentacoesService,
+      // v2 (DT-08): o construtor não recebe mais o MovimentacoesService.
     );
   });
 

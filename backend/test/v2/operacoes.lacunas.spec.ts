@@ -17,6 +17,7 @@ import {
   AtualizarBemDto,
   CriarEmprestimoDto,
 } from '../../src/modules/operacoes/operacoes.dto';
+import { DashboardService } from '../../src/modules/operacoes/dashboard.service';
 import {
   numeroTermo,
   OperacoesService,
@@ -93,6 +94,7 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
   let movimentos: { listarAlertasVisiveis: jest.Mock; listarSaldos: jest.Mock };
   let estoquesGerenciaveis: jest.Mock;
   let service: OperacoesService;
+  let painel: DashboardService;
 
   const dadosDe = (mock: jest.Mock, chamada = 0) =>
     (mock.mock.calls[chamada] as [{ data: Dados }])[0].data;
@@ -155,13 +157,20 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
       listarSaldos: jest.fn().mockResolvedValue([]),
     };
     estoquesGerenciaveis = jest.fn().mockReturnValue({});
+    const permissoes = {
+      verificar: jest.fn().mockResolvedValue(undefined),
+      estoquesVisiveis: jest.fn().mockReturnValue({}),
+      estoquesGerenciaveis,
+    } as unknown as PermissoesEstoqueService;
+    // v2 (DT-08): o dashboard saiu do OperacoesService para o DashboardService.
     service = new OperacoesService(
       prisma as unknown as PrismaService,
-      {
-        verificar: jest.fn().mockResolvedValue(undefined),
-        estoquesVisiveis: jest.fn().mockReturnValue({}),
-        estoquesGerenciaveis,
-      } as unknown as PermissoesEstoqueService,
+      permissoes,
+    );
+    painel = new DashboardService(
+      prisma as unknown as PrismaService,
+      permissoes,
+      service,
       movimentos as unknown as MovimentacoesService,
     );
   });
@@ -562,13 +571,13 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
         unidadeAcautelamento: 'CIN',
         alertasAtivos: false,
       });
-      const d = await service.dashboard(gestor);
+      const d = await painel.dashboard(gestor);
       expect(d.alertas).toEqual([]);
     });
 
     it('CT-E-16: alertasAtivos true → dashboard mostra o alerta', async () => {
       // Técnica: partição (válida: alertas ligados) — Requisito: CA-E7 / ESCOPO 5.6
-      const d = await service.dashboard(gestor);
+      const d = await painel.dashboard(gestor);
       expect(d.alertas).toEqual([alerta]);
     });
 
@@ -606,7 +615,7 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
         bem({ id: 100 }),
         bem({ id: 101, situacao: 'EMPRESTADO' }),
       ]);
-      const d = await service.dashboard(gestor);
+      const d = await painel.dashboard(gestor);
       expect(d.atrasados.map((e) => e.id)).toEqual([1]);
       expect(d.emprestimosAbertos).toBe(2);
       expect(d.termosPendentes).toHaveLength(2);

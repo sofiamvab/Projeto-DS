@@ -10,7 +10,6 @@ import {
   Prisma,
   SituacaoBem,
   StatusEmprestimo,
-  StatusTermo,
   TipoControle,
   TipoMovimentacao,
   TipoVinculo,
@@ -23,7 +22,6 @@ import {
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
 import { validarTomador } from '../tomadores/tomadores.service';
 import {
   AtualizarBemDto,
@@ -111,7 +109,6 @@ export class OperacoesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissoes: PermissoesEstoqueService,
-    private readonly movimentos: MovimentacoesService,
   ) {}
 
   async configuracao() {
@@ -512,56 +509,5 @@ export class OperacoesService {
         },
       });
     });
-  }
-  async dashboard(usuario: UsuarioAutenticado) {
-    const estoques = await this.prisma.estoque.findMany({
-      where: { ...this.permissoes.estoquesVisiveis(usuario), ativo: true },
-      orderBy: { nome: 'asc' },
-    });
-    const [bens, emprestimos, config, alertas] = await Promise.all([
-      this.listarBens(usuario),
-      this.listarEmprestimos(usuario),
-      this.configuracao(),
-      this.movimentos.listarAlertasVisiveis(usuario),
-    ]);
-    const saldos = await Promise.all(
-      estoques.map(async (estoque) => ({
-        estoque,
-        saldos: await this.movimentos.listarSaldos(estoque.id, {}, usuario),
-      })),
-    );
-    const hoje = new Date(hojeRecife() + 'T00:00:00-03:00');
-    const movimentosHoje = await this.prisma.movimentacao.count({
-      where: {
-        estoque: this.permissoes.estoquesVisiveis(usuario),
-        dataHora: { gte: hoje },
-      },
-    });
-    const produtos = new Set([
-      ...bens.map((b) => b.produtoId),
-      ...saldos.flatMap((s) => s.saldos.map((p) => p.produto.id)),
-    ]);
-    return {
-      totalProdutos: produtos.size,
-      totalBens: bens.length,
-      movimentosHoje,
-      emprestimosAbertos: emprestimos.filter(
-        (e) => e.status !== StatusEmprestimo.DEVOLVIDO,
-      ).length,
-      alertas: config.alertasAtivos ? alertas : [],
-      saldos,
-      atrasados: emprestimos.filter((e) => e.atrasado),
-      ultimosEmprestimos: emprestimos.slice(0, 5),
-      termosPendentes: emprestimos.filter(
-        (e) => e.statusTermo !== StatusTermo.ASSINADO,
-      ),
-      estoques: estoques.map((e) => ({
-        ...e,
-        bens: bens.filter((b) => b.estoqueId === e.id).length,
-        emprestados: bens.filter(
-          (b) => b.estoqueId === e.id && b.situacao === SituacaoBem.EMPRESTADO,
-        ).length,
-      })),
-    };
   }
 }

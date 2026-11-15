@@ -12,6 +12,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { SomenteAdmin } from '../auth/somente-admin.guard';
 import { UsuarioAtual } from '../auth/usuario-atual.decorator';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { DashboardService } from './dashboard.service';
 import { OperacoesService } from './operacoes.service';
 import {
   AtualizarBemDto,
@@ -24,7 +25,10 @@ import {
 @ApiTags('patrimônio e empréstimos')
 @Controller()
 export class OperacoesController {
-  constructor(private readonly operacoes: OperacoesService) {}
+  constructor(
+    private readonly operacoes: OperacoesService,
+    private readonly painel: DashboardService,
+  ) {}
   @Get('bens') bens(
     @Query() q: ListarOperacoesDto,
     @UsuarioAtual() u: UsuarioAutenticado,
@@ -70,7 +74,7 @@ export class OperacoesController {
     return this.operacoes.devolver(id, dto, u);
   }
   @Get('dashboard') dashboard(@UsuarioAtual() u: UsuarioAutenticado) {
-    return this.operacoes.dashboard(u);
+    return this.painel.dashboard(u);
   }
   @Get('configuracoes') configuracao() {
     return this.operacoes.configuracao();
