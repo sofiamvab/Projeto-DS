@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { SituacaoBem } from '../../generated/prisma/client';
 import {
@@ -49,7 +50,21 @@ export class CriarBemDto {
   setorProprietario?: string;
   @IsOptional() @IsString() @MaxLength(1000) observacoes?: string;
 }
-export class AtualizarBemDto extends PartialType(CriarBemDto) {}
+// `PartialType` aplica `@IsOptional()` em todo campo herdado, e `@IsOptional()`
+// pula a validação tanto para `undefined` quanto para `null`. Nos campos que o
+// banco não aceita nulos, o null passava pelo DTO e só estourava no Prisma,
+// como PrismaClientValidationError — que o PrismaErrosFilter não trata e vira
+// 500. Trocar por `@ValidateIf` mantém "ausente = não mexer" e faz o null cair
+// na validação herdada (@IsInt/@IsEnum/@IsString), devolvendo 400.
+const SoSePresente = () =>
+  ValidateIf((_objeto, valor: unknown) => valor !== undefined);
+
+export class AtualizarBemDto extends PartialType(CriarBemDto) {
+  @SoSePresente() produtoId?: number;
+  @SoSePresente() estoqueId?: number;
+  @SoSePresente() situacao?: SituacaoBem;
+  @SoSePresente() setorProprietario?: string;
+}
 export class CriarEmprestimoDto {
   @IsInt() @Min(1) estoqueId!: number;
   @IsInt() @Min(1) tomadorId!: number;
