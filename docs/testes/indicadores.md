@@ -1,21 +1,31 @@
 # Indicadores — suítes v1 (LLM) e v2 (revisada)
 
-> Medição da Etapa 3 em 14/11/2026, com `npm run test:v1` (Jest 30 + ts-jest).
+> Medição refeita em 15/11/2026, com `npm run test:v1` e `npm run test:v2`.
+> Ferramentas: **Jest 30 + ts-jest** para execução e **istanbul** (cobertura embutida no Jest, repórteres `html`, `text-summary` e `json-summary`).
 > Cobertura restrita aos services das user stories escolhidas (`backend/test/jest-sprint3.json`):
-> `movimentacoes.service.ts`, `operacoes.service.ts` e `estoques-minimos.service.ts`.
+> `movimentacoes.service.ts`, `operacoes.service.ts`, `estoques-minimos.service.ts`,
+> `dashboard.service.ts` e `prisma/transacao.ts`.
 > Relatório HTML: `docs/testes/relatorios/v1/index.html`.
 > Cobertura de requisitos, partições e limites: inspeção manual da v1 contra `matriz-rastreabilidade.md` (coluna "Coberto pela v1?").
+>
+> **Por que os números mudaram em relação à medição de 14/11.** A tabela anterior foi
+> tirada antes da Parte 2: media só 3 arquivos, porque `dashboard.service.ts` e
+> `prisma/transacao.ts` ainda não existiam (vieram das refatorações DT-08 e DT-04) e
+> foram acrescentados ao `collectCoverageFrom` depois, sem nova medição. Além disso,
+> a correção do defeito D-01 mudou o código medido. As duas suítes foram reexecutadas
+> no mesmo commit e no mesmo escopo de arquivos, então a comparação v1 × v2 continua
+> medindo só a diferença entre as suítes.
 
 ## Tabela de indicadores
 
 | Indicador | v1 (LLM) | v2 (revisada) |
 | --- | --- | --- |
-| Testes gerados | 179 (3 arquivos, 2.330 linhas) | 242 (177 da v1, sendo 3 corrigidos; 2 da v1 substituídos; 65 novos) |
-| Testes passando | 179 | 240 |
-| Testes falhando | 0 | 2 (de propósito: documentam D-01 e S-01) |
+| Testes gerados | 179 (3 arquivos, 2.330 linhas) | 248 (177 da v1, sendo 3 corrigidos; 2 da v1 substituídos; 71 novos) |
+| Testes passando | 179 | 247 |
+| Testes falhando | 0 | 1 (de propósito: documenta S-01) |
 | Testes que não compilam / suítes que não carregam | 0 / 0 | 0 / 0 |
-| Cobertura de linhas | 87,46% (286/327), com 0 falhas | 94,80% (310/327), com 2 falhas |
-| Cobertura de branches | 80,53% (240/298), com 0 falhas | 88,59% (264/298), com 2 falhas |
+| Cobertura de linhas | 85,71% (306/357), com 0 falhas | 95,23% (340/357), com 1 falha |
+| Cobertura de branches | 77,55% (235/303), com 0 falhas | 88,11% (267/303), com 1 falha |
 | Cobertura de requisitos (CAs) | 57,1% (28/49) por completo; 89,8% (44/49) com ao menos um caso | 100% (49/49) |
 | Cobertura de partições | 81,6% (84/103); 89,3% (92/103) contando as parciais | 100% (103/103) |
 | Cobertura de valores-limite | 76,9% (20/26); 96,2% (25/26) contando os parciais | 100% (26/26) |
@@ -24,7 +34,7 @@
 | Testes com asserção trivial | 2 | 0 |
 | Testes com asserção sobre detalhe de implementação | 5 | 4 (mantidos da v1; o CA de cada um agora também tem teste de comportamento) |
 | Testes com oráculo copiado do código | 21 (1 contradiz o ESCOPO) | 20, todos rotulados no comentário como "dúvida nº N" ou "regra do código, fora do ESCOPO"; 0 contradizem o ESCOPO |
-| Defeitos reais encontrados | 0 | 1 confirmado (D-01) + 1 suspeita (S-01) |
+| Defeitos reais encontrados | 0 | 3 confirmados (D-01, D-02, D-03) + 1 suspeita (S-01) |
 
 Como contar:
 
@@ -36,20 +46,24 @@ Como contar:
 
 | Arquivo | Linhas | Branches | Funções |
 | --- | --- | --- | --- |
-| `estoques-minimos.service.ts` | 95,83% (23/24) | 81,25% (13/16) | 100% |
-| `movimentacoes.service.ts` | 92,50% (148/160) | 77,95% (99/127) | 94,28% |
-| `operacoes.service.ts` | 80,41% (115/143) | 82,58% (128/155) | 57,14% |
-| **Total** | **87,46% (286/327)** | **80,53% (240/298)** | **77,63% (59/76)** |
+| `estoques-minimos.service.ts` | 95,83% (23/24) | 81,25% (13/16) | 100% (6/6) |
+| `movimentacoes.service.ts` | 92,85% (143/154) | 77,96% (92/118) | 94,11% (32/34) |
+| `operacoes.service.ts` | 91,97% (126/137) | 87,59% (120/137) | 87,09% (27/31) |
+| `dashboard.service.ts` | 0% (0/27) | 0% (0/20) | 0% (0/12) |
+| `prisma/transacao.ts` | 93,33% (14/15) | 83,33% (10/12) | 100% (4/4) |
+| **Total** | **85,71% (306/357)** | **77,55% (235/303)** | **79,31% (69/87)** |
 
 O que ficou sem execução:
 
-- `operacoes.service.ts`: `dashboard` (linhas 470–513, onde está a regra de `alertasAtivos` do CA-E7), `historicoBem`, `listarBens`, `salvarConfiguracao` e o tratamento de conflito em `transacao` (linhas 76–80).
-- `movimentacoes.service.ts`: `listarMovimentacoes` (linhas 418–452, fora das US) e o `minimos.map` de `listarSaldos` (linha 308): a listagem de saldos nunca foi chamada com um mínimo configurado, então a etiqueta "Baixo" (CA-E5) só foi exercida por `buscarSaldo`.
+- `dashboard.service.ts`: o arquivo inteiro, inclusive a regra de `alertasAtivos` do CA-E7 (linha 60). Na medição de 14/11 este código ainda estava dentro de `operacoes.service.ts` e aparecia diluído no total; depois do DT-08 ele é um arquivo próprio, e o 0% deixa a lacuna da v1 explícita.
+- `operacoes.service.ts`: `historicoBem`, `listarBens` e `salvarConfiguracao`.
+- `prisma/transacao.ts`: o tratamento de conflito de serialização.
+- `movimentacoes.service.ts`: `listarMovimentacoes` (fora das US) e o `minimos.map` de `listarSaldos`: a listagem de saldos nunca foi chamada com um mínimo configurado, então a etiqueta "Baixo" (CA-E5) só foi exercida por `buscarSaldo`.
 
 Exemplos de **linha coberta com branch não coberto** (para a pergunta 3 da Etapa 4):
 
-- `operacoes.service.ts:176-178`: a condição de bem BAIXADO/DOADO roda (teste "não permite reativar bem BAIXADO"), mas só pelo lado `dto.situacao`; o lado `dto.estoqueId && dto.estoqueId !== bem.estoqueId` (linha 178) nunca é avaliado como verdadeiro.
-- `movimentacoes.service.ts:286`: `...(busca ? { OR: [...] } : {})` executa em todo `listarSaldos`, mas a v1 nunca passa `busca`; o ramo do filtro fica sem teste.
+- `operacoes.service.ts:88-90` (`validarEdicaoDoBem`): a condição de bem BAIXADO/DOADO roda (teste "não permite reativar bem BAIXADO"), mas só pelo lado `mudaSituacao`; o lado `mudaEstoque(bem, dto)` nunca é avaliado como verdadeiro.
+- `movimentacoes.service.ts:287`: `...(busca ? { OR: [...] } : {})` executa em todo `listarSaldos`, mas a v1 nunca passa `busca`; o ramo do filtro fica sem teste.
 
 ## Falhas
 
@@ -99,16 +113,18 @@ Não entram na contagem: regras que o ESCOPO traz (ex.: GERENCIAR só na origem 
 
 **Requisito escrito sem teste:** a exceção "ou o setor dono do estoque" do ESCOPO 5.4 (dúvida nº 7) não tem nenhum teste na v1.
 
-## v2 — medição de 14/11/2026 (`npm run test:v2`)
+## v2 — medição de 15/11/2026 (`npm run test:v2`)
 
 Relatório HTML: `docs/testes/relatorios/v2/index.html`.
 
 | Arquivo | Linhas v1 → v2 | Branches v1 → v2 | Funções v1 → v2 |
 | --- | --- | --- | --- |
 | `estoques-minimos.service.ts` | 95,83% → 95,83% | 81,25% → 81,25% | 100% → 100% |
-| `movimentacoes.service.ts` | 92,50% → 93,75% | 77,95% → 82,67% | 94,28% → 97,14% |
-| `operacoes.service.ts` | 80,41% → 95,80% | 82,58% → 94,19% | 57,14% → 91,42% |
-| **Total** | **87,46% → 94,80%** | **80,53% → 88,59%** | **77,63% → 94,73%** |
+| `movimentacoes.service.ts` | 92,85% → 93,50% | 77,96% → 81,35% | 94,11% → 97,05% |
+| `operacoes.service.ts` | 91,97% → 95,62% | 87,59% → 94,89% | 87,09% → 93,54% |
+| `dashboard.service.ts` | 0% → 100% | 0% → 80,00% | 0% → 91,66% |
+| `prisma/transacao.ts` | 93,33% → 100% | 83,33% → 100% | 100% → 100% |
+| **Total** | **85,71% → 95,23%** | **77,55% → 88,11%** | **79,31% → 95,40%** |
 
 Composição da v2 (`backend/test/v2/`):
 
@@ -118,14 +134,14 @@ Composição da v2 (`backend/test/v2/`):
 | `operacoes.service.spec.ts` | 82 | v1 com as 2 asserções triviais trocadas pelo prazo gravado; comentários rotulados |
 | `estoques-minimos.service.spec.ts` | 15 | v1 sem mudança |
 | `movimentacoes.estado.spec.ts` | 37 | novo: saldo, estorno, alertas e etiqueta "Baixo" sobre um banco em memória (`apoio/banco-em-memoria.ts`) |
-| `operacoes.lacunas.spec.ts` | 28 | novo: edição de bens, empréstimo com vários bens, numeração 099/100, devolução do último item, dashboard |
+| `operacoes.lacunas.spec.ts` | 34 | novo: edição de bens, empréstimo com vários bens, numeração 099/100, devolução do último item, dashboard; mais CT-C-22 a CT-C-27, acrescentados em 15/11 ao investigar o D-01 |
 
 O que continua sem execução está fora das user stories escolhidas: `listarMovimentacoes` (histórico com filtros), `historicoBem`, `salvarConfiguracao` e o filtro por estoque de `listarBens`.
 
-Os 2 testes que falham são falhas **esperadas**: o resultado vem do requisito e o código diverge dele (ver `defeitos.md`). Eles não estão marcados como `it.failing` para que a falha apareça na execução.
+O teste que falha é uma falha **esperada**: o resultado vem do requisito e o código diverge dele (CT-F-07, suspeita S-01; ver `defeitos.md`). Ele não está marcado como `it.failing` para que a falha apareça na execução. Os testes de D-01, D-02 e D-03 falhavam pelo mesmo motivo até 15/11 e passaram a verde com a correção.
 
 ## Resumo para a Etapa 4
 
-- 100% dos testes passam e a cobertura de linhas é alta (87,5%), mas só 57% dos CAs estão cobertos por completo.
+- 100% dos testes passam e a cobertura de linhas é alta (85,7%), mas só 57% dos CAs estão cobertos por completo.
 - As lacunas se concentram no que precisa de **estado** para conferir: saldo depois de entrada/transferência/estorno (CT-A-02, CT-A-22, CT-B-05, CT-F-02), isolamento por estoque (CT-F-06, CT-E-06) e o `dashboard` (CT-E-15/16).
 - A v1 não achou nenhum defeito porque os oráculos vieram do código. O único ponto em que o código diverge do ESCOPO (saldo de patrimonial) aparece como teste **passando**.

@@ -36,7 +36,7 @@ CAs sem nenhum caso coberto: CA-B7, CA-E3, CA-E7, CA-F3 e CA-F4. "Parcial" = o t
 | Valores-limite | 26 | 100% |
 | CAs | 49 | 100% |
 
-Na coluna v2, "Sim (v1)" quer dizer que o teste da v1 foi mantido como está. As outras entradas dizem o que a v2 acrescentou ou corrigiu e em qual arquivo. Dois casos têm teste que **falha de propósito** porque o código diverge do requisito: CT-C-17 (defeito D-01) e CT-F-07 (suspeita S-01). Ver `defeitos.md`.
+Na coluna v2, "Sim (v1)" quer dizer que o teste da v1 foi mantido como está. As outras entradas dizem o que a v2 acrescentou ou corrigiu e em qual arquivo. Um caso tem teste que **falha de propósito** porque o código diverge do requisito: CT-F-07 (suspeita S-01). O CT-C-17 também falhava, pelo defeito D-01, e passou a verde com a correção de 15/11/2026; os casos CT-C-22 a CT-C-27 foram acrescentados na mesma investigação. Ver `defeitos.md`.
 
 Como contar: cada linha da tabela é um caso de teste. A coluna "Partição ou limite" começa com **PV** (partição válida), **PI** (partição inválida) ou **L** (valor-limite). Uma linha **L** é uma fronteira; quando ela traz os dois lados (ex.: `L: 0 | 1`), o caso de teste verifica os dois valores. Linhas do mesmo CA contam o CA uma vez.
 
@@ -193,8 +193,14 @@ Como contar: cada linha da tabela é um caso de teste. A coluna "Partição ou l
 | US-C CA-C6 | situação nova | PI: EMPRESTADO via edição | CT-C-14: editar situação para EMPRESTADO → recusada (400) | Sim | Sim (v1) |
 | US-C CA-C7 | situação nova | PV: BAIXADO | CT-C-15: bem DISPONIVEL editado para BAIXADO → gera movimentação BAIXA | Sim | Sim (v1) + novo em `operacoes.lacunas.spec.ts` confere uma única BAIXA de quantidade 1 |
 | US-C CA-C7 | situação nova | PV: outra situação | CT-C-16: bem DISPONIVEL editado para EM_USO → nenhuma movimentação BAIXA | Parcial — edita para EM_USO, mas não verifica a ausência de BAIXA | Sim — novo em `operacoes.lacunas.spec.ts` |
-| US-C CA-C8 | tombamento × série na edição | PI: remove os dois | CT-C-17: bem só com tombamento, edição apaga o tombamento → recusada (400) | Sim (apaga os dois) | Sim (v1, com "") + novo em `operacoes.lacunas.spec.ts` com `null`: **falha — defeito D-01** |
+| US-C CA-C8 | tombamento × série na edição | PI: remove os dois | CT-C-17: bem só com tombamento, edição apaga o tombamento → recusada (400) | Sim (apaga os dois) | Sim (v1, com "") + novo em `operacoes.lacunas.spec.ts` com `null`: revelou o **defeito D-01**, verde desde a correção |
 | US-C CA-C8 | tombamento × série na edição | PV: remove um, fica o outro | CT-C-18: bem com os dois, edição apaga o tombamento → aceita | Não — só testa trocar o tombamento, não apagar | Sim — novo em `operacoes.lacunas.spec.ts` |
+| US-C CA-C8 | tombamento × série na edição | PI: remove o único identificador pelo outro campo | CT-C-22: bem só com número de série, edição apaga o número de série (`null`) → recusada (400) | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11, caso simétrico do CT-C-17) |
+| US-C CA-C8 | tombamento × série na edição | L: string vazia (caminho da tela) | CT-C-23: bem só com tombamento, edição apaga o tombamento com `""` → recusada (400) | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11, revelou o **defeito D-02**) |
+| US-C CA-C8 | tombamento × série na edição | PV: remove um pelo caminho da tela | CT-C-24: bem com os dois, edição apaga o número de série com `""` → aceita e grava `null` | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11, par válido do CT-C-23) |
+| US-C CA-C8 | tombamento × série na edição | PI: remove os dois na mesma edição | CT-C-25: edição com `tombamento` e `numeroSerie` nulos → recusada (400) | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11) |
+| US-C (modelo de dados) | campos NOT NULL na edição | PI: `null` em campo obrigatório | CT-C-26: `produtoId`, `estoqueId`, `situacao` ou `setorProprietario` nulos → recusados pelo DTO (400) | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11, revelou o **defeito D-03**) |
+| US-C (modelo de dados) | campos NOT NULL na edição | PV: campo ausente | CT-C-27: edição sem esses campos → aceita pelo DTO | Não | Sim — novo em `operacoes.lacunas.spec.ts` (15/11, par válido do CT-C-26) |
 | US-C CA-C9 | estoque na edição | PV: troca de estoque | CT-C-19: bem da GERINFRA do estoque 1 para o 2 → movimentação TRANSFERENCIA de 1 com origem 1 e destino 2 | Sim (quantidade 1 não conferida) | Sim — novo em `operacoes.lacunas.spec.ts` (confere quantidade 1) |
 | US-C CA-C10 (dúvida) | situação no cadastro | PV: DISPONIVEL ou EM_USO | CT-C-20: cadastro com situação EM_USO → aceito | Sim | Sim (v1) |
 | US-C CA-C10 (dúvida) | situação no cadastro | PI: outra situação | CT-C-21: cadastro com situação BAIXADO → recusado (400) | Sim | Sim (v1) |

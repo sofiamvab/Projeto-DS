@@ -213,9 +213,10 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
 
     it('CT-C-17: bem só com tombamento, edição apaga o tombamento (null) → recusada (defeito D-01)', async () => {
       // Técnica: partição (inválida: remove o único identificador) — Requisito: CA-C8 / ESCOPO 4
-      // O DTO aceita `null` (@IsOptional). No service, `dto.tombamento ?? bem.tombamento`
-      // troca o null pelo valor antigo, a checagem passa e o bem é gravado sem
-      // tombamento e sem série. Este teste FALHA de propósito: defeito D-01.
+      // Este teste revelou o defeito D-01: o DTO aceita `null` (@IsOptional) e
+      // `dto.tombamento ?? bem.tombamento` trocava o null pelo valor antigo, de
+      // modo que a checagem passava e o bem era gravado sem tombamento e sem
+      // série. Falhava de propósito até a correção de 15/11/2026 (`valorFinal`).
       const dto = plainToInstance(AtualizarBemDto, { tombamento: null });
       await expect(
         service.atualizarBem(100, dto, gestor),
