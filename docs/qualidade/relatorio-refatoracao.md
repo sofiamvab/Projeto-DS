@@ -11,7 +11,7 @@
 | `npm test` (CI) | 160 de 160 passando |
 | `eslint` oficial e `npm run build` | sem erros |
 
-O critério de "comportamento preservado" foi: **os mesmos 240 testes passando e as mesmas 2 falhas, com a mesma mensagem**, depois de cada passo. Os testes e2e (`npm run test:e2e`) precisam de banco e não foram rodados nesta sessão.
+O critério de "comportamento preservado" foi: **os mesmos 240 testes passando e as mesmas 2 falhas, com a mesma mensagem**, depois de cada passo. Os testes e2e (`npm run test:e2e -- --runInBand`), que usam o PostgreSQL real, foram rodados no fim, sobre o código já refatorado: 93 de 93 passando, em 7 suítes. Antes disso, foi preciso aplicar no banco local a migração `20261022010000_configuracao_auditoria`, da Sprint 2, que ainda não tinha sido aplicada.
 
 ## DT-02 — Literais soltos → enums do Prisma
 
