@@ -29,7 +29,7 @@
 | Cobertura de requisitos (CAs) | 57,1% (28/49) por completo; 89,8% (44/49) com ao menos um caso | 100% (49/49) |
 | Cobertura de partições | 81,6% (84/103); 89,3% (92/103) contando as parciais | 100% (103/103) |
 | Cobertura de valores-limite | 76,9% (20/26); 96,2% (25/26) contando os parciais | 100% (26/26) |
-| Casos de teste da matriz cobertos | 80,6% (104/129); 23 parciais, 12 não cobertos | 100% (129/129) |
+| Casos de teste da matriz cobertos | 80,6% (104/129); 23 parciais, 12 não cobertos | 100% (129/129), mais os 6 casos acrescentados em 15/11 (CT-C-22 a CT-C-27), fora do projeto manual |
 | Testes sem asserção | 0 | 0 |
 | Testes com asserção trivial | 2 | 0 |
 | Testes com asserção sobre detalhe de implementação | 5 | 4 (mantidos da v1; o CA de cada um agora também tem teste de comportamento) |

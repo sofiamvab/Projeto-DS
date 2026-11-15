@@ -15,6 +15,10 @@
 | Valores-limite | 26 |
 | CAs marcados como dúvida | 7 |
 
+> Os números acima são o **projeto manual da Etapa 1**, commitado em `7d564b7`, antes de qualquer geração — e é contra eles que a cobertura da v1 é medida nas duas tabelas seguintes.
+>
+> Em 15/11/2026, ao investigar o defeito D-01, foram acrescentados **6 casos** ao CA-C8 e ao modelo de dados (CT-C-22 a CT-C-27: 4 partições inválidas, 1 válida e 1 valor-limite). Eles **não** fazem parte do projeto manual e por isso ficam fora das contagens de 129/103/26; estão marcados com a data na coluna da v2 e todos já têm teste na v2. Com eles, a matriz tem hoje 135 casos.
+
 ### Cobertura da matriz pela v1 (inspeção da Etapa 3)
 
 | Item | Sim | Parcial | Não | % Sim |
@@ -35,6 +39,8 @@ CAs sem nenhum caso coberto: CA-B7, CA-E3, CA-E7, CA-F3 e CA-F4. "Parcial" = o t
 | Partições (válidas + inválidas) | 103 | 100% |
 | Valores-limite | 26 | 100% |
 | CAs | 49 | 100% |
+
+A meta mínima da Etapa 4 é medida contra o projeto manual: **100% dos 129 casos, das 103 partições, dos 26 limites e dos 49 CAs**. Os 6 casos acrescentados em 15/11 (CT-C-22 a CT-C-27) também estão cobertos pela v2, mas entram como acréscimo, não como parte da meta.
 
 Na coluna v2, "Sim (v1)" quer dizer que o teste da v1 foi mantido como está. As outras entradas dizem o que a v2 acrescentou ou corrigiu e em qual arquivo. Um caso tem teste que **falha de propósito** porque o código diverge do requisito: CT-F-07 (suspeita S-01). O CT-C-17 também falhava, pelo defeito D-01, e passou a verde com a correção de 15/11/2026; os casos CT-C-22 a CT-C-27 foram acrescentados na mesma investigação. Ver `defeitos.md`.
 
