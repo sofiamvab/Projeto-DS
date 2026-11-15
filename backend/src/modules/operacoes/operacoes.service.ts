@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type Bem,
   NivelPermissao,
   Prisma,
   SituacaoBem,
@@ -59,6 +60,47 @@ const SITUACOES_FINAIS: SituacaoBem[] = [
   SituacaoBem.BAIXADO,
   SituacaoBem.DOADO,
 ];
+
+const mudaEstoque = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.estoqueId && dto.estoqueId !== bem.estoqueId;
+const mudaSituacao = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.situacao && dto.situacao !== bem.situacao;
+const mudaSetor = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.setorProprietario && dto.setorProprietario !== bem.setorProprietario;
+
+// Regras da edição de um bem (ESCOPO 4 e 5.3, RF15), na ordem em que são
+// conferidas: a primeira que falhar define o erro devolvido.
+function validarEdicaoDoBem(bem: Bem, dto: AtualizarBemDto) {
+  if (bem.situacao === SituacaoBem.EMPRESTADO)
+    throw new ConflictException('Devolva o bem antes de alterar seu cadastro.');
+  if (
+    SITUACOES_FINAIS.includes(bem.situacao) &&
+    (mudaSituacao(bem, dto) || mudaEstoque(bem, dto))
+  )
+    throw new ConflictException(
+      'Bens baixados ou doados preservam a situação e o estoque do registro histórico.',
+    );
+  if (dto.produtoId && dto.produtoId !== bem.produtoId)
+    throw new BadRequestException(
+      'O produto de um bem com histórico não pode ser alterado.',
+    );
+  if (dto.situacao === SituacaoBem.EMPRESTADO)
+    throw new BadRequestException(
+      'Use o módulo de empréstimos para emprestar o bem.',
+    );
+  if (
+    !(dto.tombamento ?? bem.tombamento) &&
+    !(dto.numeroSerie ?? bem.numeroSerie)
+  )
+    throw new BadRequestException('Informe tombamento ou número de série.');
+  if (
+    !ehDaGerinfra(bem.setorProprietario) &&
+    (mudaEstoque(bem, dto) || mudaSituacao(bem, dto) || mudaSetor(bem, dto))
+  )
+    throw new BadRequestException(
+      'Bem de outro setor está apenas sob guarda e não pode ser movimentado pela GERINFRA.',
+    );
+}
 
 @Injectable()
 export class OperacoesService {
@@ -193,82 +235,57 @@ export class OperacoesService {
         throw new ConflictException(
           'O bem foi transferido durante a operação. Atualize a página.',
         );
-      if (bem.situacao === SituacaoBem.EMPRESTADO)
-        throw new ConflictException(
-          'Devolva o bem antes de alterar seu cadastro.',
-        );
-      if (
-        SITUACOES_FINAIS.includes(bem.situacao) &&
-        ((dto.situacao && dto.situacao !== bem.situacao) ||
-          (dto.estoqueId && dto.estoqueId !== bem.estoqueId))
-      )
-        throw new ConflictException(
-          'Bens baixados ou doados preservam a situação e o estoque do registro histórico.',
-        );
-      if (dto.produtoId && dto.produtoId !== bem.produtoId)
-        throw new BadRequestException(
-          'O produto de um bem com histórico não pode ser alterado.',
-        );
-      if (dto.situacao === SituacaoBem.EMPRESTADO)
-        throw new BadRequestException(
-          'Use o módulo de empréstimos para emprestar o bem.',
-        );
-      if (
-        !(dto.tombamento ?? bem.tombamento) &&
-        !(dto.numeroSerie ?? bem.numeroSerie)
-      )
-        throw new BadRequestException('Informe tombamento ou número de série.');
-      const terceiro = !ehDaGerinfra(bem.setorProprietario);
-      if (
-        terceiro &&
-        ((dto.estoqueId && dto.estoqueId !== bem.estoqueId) ||
-          (dto.situacao && dto.situacao !== bem.situacao) ||
-          (dto.setorProprietario &&
-            dto.setorProprietario !== bem.setorProprietario))
-      )
-        throw new BadRequestException(
-          'Bem de outro setor está apenas sob guarda e não pode ser movimentado pela GERINFRA.',
-        );
-      if (dto.estoqueId && dto.estoqueId !== bem.estoqueId) {
-        const destino = await tx.estoque.findUnique({
-          where: { id: dto.estoqueId },
-        });
-        if (!destino?.ativo)
-          throw new BadRequestException(
-            'Estoque de destino desativado ou inexistente.',
-          );
-        await tx.movimentacao.create({
-          data: {
-            tipo: TipoMovimentacao.TRANSFERENCIA,
-            produtoId: bem.produtoId,
-            bemId: id,
-            estoqueId: bem.estoqueId,
-            estoqueDestinoId: dto.estoqueId,
-            quantidade: 1,
-            usuarioId: usuario.id,
-          },
-        });
-      }
-      if (
-        dto.situacao === SituacaoBem.BAIXADO &&
-        bem.situacao !== SituacaoBem.BAIXADO
-      )
-        await tx.movimentacao.create({
-          data: {
-            tipo: TipoMovimentacao.BAIXA,
-            produtoId: bem.produtoId,
-            bemId: id,
-            estoqueId: dto.estoqueId ?? bem.estoqueId,
-            quantidade: 1,
-            usuarioId: usuario.id,
-          },
-        });
+      validarEdicaoDoBem(bem, dto);
+      await this.registrarMovimentosDaEdicao(tx, bem, dto, usuario);
       return tx.bem.update({
         where: { id },
         data: dto,
         include: { produto: true, estoque: true },
       });
     });
+  }
+  // Troca de estoque gera TRANSFERENCIA; passar a BAIXADO gera BAIXA (ESCOPO 5.3).
+  private async registrarMovimentosDaEdicao(
+    tx: Prisma.TransactionClient,
+    bem: Bem,
+    dto: AtualizarBemDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    const movimento = {
+      produtoId: bem.produtoId,
+      bemId: bem.id,
+      quantidade: 1,
+    };
+    if (mudaEstoque(bem, dto)) {
+      const destino = await tx.estoque.findUnique({
+        where: { id: dto.estoqueId },
+      });
+      if (!destino?.ativo)
+        throw new BadRequestException(
+          'Estoque de destino desativado ou inexistente.',
+        );
+      await tx.movimentacao.create({
+        data: {
+          ...movimento,
+          tipo: TipoMovimentacao.TRANSFERENCIA,
+          estoqueId: bem.estoqueId,
+          estoqueDestinoId: dto.estoqueId,
+          usuarioId: usuario.id,
+        },
+      });
+    }
+    if (
+      dto.situacao === SituacaoBem.BAIXADO &&
+      bem.situacao !== SituacaoBem.BAIXADO
+    )
+      await tx.movimentacao.create({
+        data: {
+          ...movimento,
+          tipo: TipoMovimentacao.BAIXA,
+          estoqueId: dto.estoqueId ?? bem.estoqueId,
+          usuarioId: usuario.id,
+        },
+      });
   }
   async historicoBem(id: number, usuario: UsuarioAutenticado) {
     const bem = await this.prisma.bem.findUnique({ where: { id } });
