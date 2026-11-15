@@ -1,0 +1,64 @@
+
+src\modules\movimentacoes\movimentacoes.service.ts
+  158:3   warning  Async method 'estornar' has too many lines (107). Maximum allowed is 50         max-lines-per-function
+  170:37  warning  Async arrow function has too many lines (85). Maximum allowed is 50             max-lines-per-function
+  170:55  warning  Async arrow function has a complexity of 11. Maximum allowed is 10              complexity
+  439:38  warning  No magic number: 50                                                             no-magic-numbers
+  638:3   warning  Async method 'garantirSaldo' has too many parameters (5). Maximum allowed is 4  max-params
+
+src\modules\operacoes\operacoes.service.ts
+   36:29  warning  No magic number: 3                                                              no-magic-numbers
+   96:3   warning  Async method 'criarBem' has too many lines (51). Maximum allowed is 50          max-lines-per-function
+  147:3   warning  Async method 'atualizarBem' has too many lines (98). Maximum allowed is 50      max-lines-per-function
+  165:27  warning  Async arrow function has too many lines (79). Maximum allowed is 50             max-lines-per-function
+  165:38  warning  Async arrow function has a complexity of 29. Maximum allowed is 10              complexity
+  295:49  warning  No magic number: 10                                                             no-magic-numbers
+  317:3   warning  Async method 'criarEmprestimo' has too many lines (102). Maximum allowed is 50  max-lines-per-function
+  324:27  warning  Async arrow function has too many lines (94). Maximum allowed is 50             max-lines-per-function
+  324:38  warning  Async arrow function has a complexity of 19. Maximum allowed is 10              complexity
+  373:42  warning  No magic number: 86400000                                                       no-magic-numbers
+  376:25  warning  No magic number: 10                                                             no-magic-numbers
+  381:40  warning  No magic number: 4                                                              no-magic-numbers
+  419:3   warning  Async method 'devolver' has too many lines (51). Maximum allowed is 50          max-lines-per-function
+  507:48  warning  No magic number: 5                                                              no-magic-numbers
+
+src\modules\termos\termos.service.ts
+   20:3   warning  Async method 'gerarPdf' has too many lines (160). Maximum allowed is 50    max-lines-per-function
+   34:32  warning  Arrow function has too many lines (145). Maximum allowed is 50             max-lines-per-function
+   51:19  warning  No magic number: 17                                                        no-magic-numbers
+   54:19  warning  No magic number: 12                                                        no-magic-numbers
+   57:19  warning  No magic number: 0.7                                                       no-magic-numbers
+   60:19  warning  No magic number: 9                                                         no-magic-numbers
+   66:19  warning  No magic number: 1.5                                                       no-magic-numbers
+   69:19  warning  No magic number: 15                                                        no-magic-numbers
+   73:52  warning  No magic number: 11                                                        no-magic-numbers
+  101:20  warning  No magic number: 0.7                                                       no-magic-numbers
+  107:21  warning  No magic number: 660                                                       no-magic-numbers
+  110:21  warning  No magic number: 0.7                                                       no-magic-numbers
+  115:21  warning  No magic number: 10                                                        no-magic-numbers
+  128:19  warning  No magic number: 540                                                       no-magic-numbers
+  130:19  warning  No magic number: 1.5                                                       no-magic-numbers
+  132:19  warning  No magic number: 11                                                        no-magic-numbers
+  135:19  warning  No magic number: 0.5                                                       no-magic-numbers
+  137:19  warning  No magic number: 10                                                        no-magic-numbers
+  149:20  warning  No magic number: 3                                                         no-magic-numbers
+  163:21  warning  No magic number: 8                                                         no-magic-numbers
+  172:13  warning  No magic number: 48                                                        no-magic-numbers
+  173:13  warning  No magic number: 790                                                       no-magic-numbers
+  180:3   warning  Async method 'salvarUpload' has a complexity of 14. Maximum allowed is 10  complexity
+  189:31  warning  No magic number: 5                                                         no-magic-numbers
+  191:20  warning  No magic number: 8                                                         no-magic-numbers
+  192:28  warning  No magic number: 137                                                       no-magic-numbers
+  192:33  warning  No magic number: 80                                                        no-magic-numbers
+  192:37  warning  No magic number: 78                                                        no-magic-numbers
+  192:41  warning  No magic number: 71                                                        no-magic-numbers
+  192:45  warning  No magic number: 13                                                        no-magic-numbers
+  192:49  warning  No magic number: 10                                                        no-magic-numbers
+  192:53  warning  No magic number: 26                                                        no-magic-numbers
+  192:57  warning  No magic number: 10                                                        no-magic-numbers
+  193:26  warning  No magic number: 255                                                       no-magic-numbers
+  193:42  warning  No magic number: 216                                                       no-magic-numbers
+  193:58  warning  No magic number: 255                                                       no-magic-numbers
+
+✖ 55 problems (0 errors, 55 warnings)
+

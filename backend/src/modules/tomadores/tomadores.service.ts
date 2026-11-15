@@ -4,18 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Tomador } from '../../generated/prisma/client';
+import { TipoVinculo, type Tomador } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
+import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
 
 export function validarTomador(t: Partial<Tomador>) {
   const campos =
-    t.tipoVinculo === 'ALUNO'
+    t.tipoVinculo === TipoVinculo.ALUNO
       ? ['nome', 'cpf', 'curso', 'telefone', 'email']
-      : t.tipoVinculo === 'SERVIDOR'
+      : t.tipoVinculo === TipoVinculo.SERVIDOR
         ? ['nome', 'siape', 'lotacao', 'cargo']
         : ['nome', 'cpf', 'lotacao', 'cargo', 'email'];
   const faltantes = campos.filter(
@@ -34,7 +35,7 @@ export class TomadoresService {
     private readonly permissoes: PermissoesEstoqueService,
   ) {}
   private filtro(usuario: UsuarioAutenticado) {
-    if (usuario.papeis.includes('admin')) return {};
+    if (usuario.papeis.includes(PAPEL_ADMIN)) return {};
     return {
       OR: [
         {
@@ -47,7 +48,7 @@ export class TomadoresService {
     };
   }
   private async exigirAcesso(usuario: UsuarioAutenticado, escrita = false) {
-    if (usuario.papeis.includes('admin')) return;
+    if (usuario.papeis.includes(PAPEL_ADMIN)) return;
     const where = escrita
       ? this.permissoes.estoquesGerenciaveis(usuario)
       : this.permissoes.estoquesVisiveis(usuario);
@@ -83,7 +84,7 @@ export class TomadoresService {
     return tomadores.map(({ emprestimos, ...t }) =>
       this.proteger(
         t,
-        usuario.papeis.includes('admin') ||
+        usuario.papeis.includes(PAPEL_ADMIN) ||
           (ids.size > 0 &&
             (!emprestimos.length ||
               emprestimos.some((e) => ids.has(e.estoqueId)))),
@@ -102,7 +103,7 @@ export class TomadoresService {
       include: { _count: { select: { emprestimos: true } } },
     });
     if (!t) throw new NotFoundException('Tomador não encontrado.');
-    if (!usuario.papeis.includes('admin') && t._count.emprestimos) {
+    if (!usuario.papeis.includes(PAPEL_ADMIN) && t._count.emprestimos) {
       const permitidos = await this.prisma.emprestimo.count({
         where: {
           tomadorId: id,

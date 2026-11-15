@@ -4,11 +4,24 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { NivelPermissao, Prisma } from '../../generated/prisma/client';
+import {
+  type Bem,
+  NivelPermissao,
+  Prisma,
+  SituacaoBem,
+  StatusEmprestimo,
+  TipoControle,
+  TipoMovimentacao,
+  TipoVinculo,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  ehViolacaoDeUnicidade,
+  executarSerializavel,
+} from '../../prisma/transacao';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
+import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import { MovimentacoesService } from '../movimentacoes/movimentacoes.service';
 import { validarTomador } from '../tomadores/tomadores.service';
 import {
   AtualizarBemDto,
@@ -35,12 +48,67 @@ export const hojeRecife = () =>
 export const numeroTermo = (e: { numero: number; ano: number }) =>
   String(e.numero).padStart(3, '0') + '/' + e.ano;
 
+// Setor padrão dos bens (ESCOPO 4). Bens de outro setor estão só sob guarda
+// e não podem ser emprestados nem movimentados pela GERINFRA (RF15).
+export const SETOR_GERINFRA = 'GERINFRA';
+const ehDaGerinfra = (setor: string) => setor.toUpperCase() === SETOR_GERINFRA;
+
+// Situações aceitas no cadastro e situações que encerram o ciclo do bem.
+const SITUACOES_INICIAIS: SituacaoBem[] = [
+  SituacaoBem.DISPONIVEL,
+  SituacaoBem.EM_USO,
+];
+const SITUACOES_FINAIS: SituacaoBem[] = [
+  SituacaoBem.BAIXADO,
+  SituacaoBem.DOADO,
+];
+
+const mudaEstoque = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.estoqueId && dto.estoqueId !== bem.estoqueId;
+const mudaSituacao = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.situacao && dto.situacao !== bem.situacao;
+const mudaSetor = (bem: Bem, dto: AtualizarBemDto) =>
+  !!dto.setorProprietario && dto.setorProprietario !== bem.setorProprietario;
+
+// Regras da edição de um bem (ESCOPO 4 e 5.3, RF15), na ordem em que são
+// conferidas: a primeira que falhar define o erro devolvido.
+function validarEdicaoDoBem(bem: Bem, dto: AtualizarBemDto) {
+  if (bem.situacao === SituacaoBem.EMPRESTADO)
+    throw new ConflictException('Devolva o bem antes de alterar seu cadastro.');
+  if (
+    SITUACOES_FINAIS.includes(bem.situacao) &&
+    (mudaSituacao(bem, dto) || mudaEstoque(bem, dto))
+  )
+    throw new ConflictException(
+      'Bens baixados ou doados preservam a situação e o estoque do registro histórico.',
+    );
+  if (dto.produtoId && dto.produtoId !== bem.produtoId)
+    throw new BadRequestException(
+      'O produto de um bem com histórico não pode ser alterado.',
+    );
+  if (dto.situacao === SituacaoBem.EMPRESTADO)
+    throw new BadRequestException(
+      'Use o módulo de empréstimos para emprestar o bem.',
+    );
+  if (
+    !(dto.tombamento ?? bem.tombamento) &&
+    !(dto.numeroSerie ?? bem.numeroSerie)
+  )
+    throw new BadRequestException('Informe tombamento ou número de série.');
+  if (
+    !ehDaGerinfra(bem.setorProprietario) &&
+    (mudaEstoque(bem, dto) || mudaSituacao(bem, dto) || mudaSetor(bem, dto))
+  )
+    throw new BadRequestException(
+      'Bem de outro setor está apenas sob guarda e não pode ser movimentado pela GERINFRA.',
+    );
+}
+
 @Injectable()
 export class OperacoesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissoes: PermissoesEstoqueService,
-    private readonly movimentos: MovimentacoesService,
   ) {}
 
   async configuracao() {
@@ -60,25 +128,15 @@ export class OperacoesService {
       update: dto,
     });
   }
-  private async transacao<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    try {
-      return await this.prisma.$transaction(fn, {
-        isolationLevel: 'Serializable',
-      });
-    } catch (e) {
-      if (
-        (e instanceof Prisma.PrismaClientKnownRequestError &&
-          ['P2034', 'P2002'].includes(e.code)) ||
-        (e instanceof Error &&
-          e.name === 'DriverAdapterError' &&
-          (e.cause as { kind?: string })?.kind === 'TransactionWriteConflict')
-      ) {
-        throw new ConflictException(
-          'Os dados foram alterados durante a operação ou já estão em uso. Atualize e tente novamente.',
-        );
-      }
-      throw e;
-    }
+  // Aqui a violação de unicidade (ex.: tombamento repetido, dois termos com o
+  // mesmo número) também vira 409.
+  private transacao<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return executarSerializavel(
+      this.prisma,
+      fn,
+      'Os dados foram alterados durante a operação ou já estão em uso. Atualize e tente novamente.',
+      ehViolacaoDeUnicidade,
+    );
   }
   async listarBens(usuario: UsuarioAutenticado, estoqueId?: number) {
     if (estoqueId)
@@ -101,7 +159,7 @@ export class OperacoesService {
     );
     if (!dto.tombamento && !dto.numeroSerie)
       throw new BadRequestException('Informe tombamento ou número de série.');
-    if (dto.situacao && !['DISPONIVEL', 'EM_USO'].includes(dto.situacao))
+    if (dto.situacao && !SITUACOES_INICIAIS.includes(dto.situacao))
       throw new BadRequestException(
         'Cadastre o bem como disponível ou em uso.',
       );
@@ -117,7 +175,7 @@ export class OperacoesService {
       if (
         !estoque.ativo ||
         !produto.ativo ||
-        produto.tipoControle !== 'PATRIMONIAL'
+        produto.tipoControle !== TipoControle.PATRIMONIAL
       )
         throw new BadRequestException(
           'Selecione estoque ativo e produto patrimonial ativo.',
@@ -125,14 +183,14 @@ export class OperacoesService {
       const bem = await tx.bem.create({
         data: {
           ...dto,
-          setorProprietario: dto.setorProprietario?.trim() || 'GERINFRA',
+          setorProprietario: dto.setorProprietario?.trim() || SETOR_GERINFRA,
         },
         include: { produto: true, estoque: true },
       });
-      if (bem.setorProprietario.toUpperCase() === 'GERINFRA')
+      if (ehDaGerinfra(bem.setorProprietario))
         await tx.movimentacao.create({
           data: {
-            tipo: 'ENTRADA',
+            tipo: TipoMovimentacao.ENTRADA,
             produtoId: bem.produtoId,
             bemId: bem.id,
             estoqueId: bem.estoqueId,
@@ -168,79 +226,57 @@ export class OperacoesService {
         throw new ConflictException(
           'O bem foi transferido durante a operação. Atualize a página.',
         );
-      if (bem.situacao === 'EMPRESTADO')
-        throw new ConflictException(
-          'Devolva o bem antes de alterar seu cadastro.',
-        );
-      if (
-        ['BAIXADO', 'DOADO'].includes(bem.situacao) &&
-        ((dto.situacao && dto.situacao !== bem.situacao) ||
-          (dto.estoqueId && dto.estoqueId !== bem.estoqueId))
-      )
-        throw new ConflictException(
-          'Bens baixados ou doados preservam a situação e o estoque do registro histórico.',
-        );
-      if (dto.produtoId && dto.produtoId !== bem.produtoId)
-        throw new BadRequestException(
-          'O produto de um bem com histórico não pode ser alterado.',
-        );
-      if (dto.situacao === 'EMPRESTADO')
-        throw new BadRequestException(
-          'Use o módulo de empréstimos para emprestar o bem.',
-        );
-      if (
-        !(dto.tombamento ?? bem.tombamento) &&
-        !(dto.numeroSerie ?? bem.numeroSerie)
-      )
-        throw new BadRequestException('Informe tombamento ou número de série.');
-      const terceiro = bem.setorProprietario.toUpperCase() !== 'GERINFRA';
-      if (
-        terceiro &&
-        ((dto.estoqueId && dto.estoqueId !== bem.estoqueId) ||
-          (dto.situacao && dto.situacao !== bem.situacao) ||
-          (dto.setorProprietario &&
-            dto.setorProprietario !== bem.setorProprietario))
-      )
-        throw new BadRequestException(
-          'Bem de outro setor está apenas sob guarda e não pode ser movimentado pela GERINFRA.',
-        );
-      if (dto.estoqueId && dto.estoqueId !== bem.estoqueId) {
-        const destino = await tx.estoque.findUnique({
-          where: { id: dto.estoqueId },
-        });
-        if (!destino?.ativo)
-          throw new BadRequestException(
-            'Estoque de destino desativado ou inexistente.',
-          );
-        await tx.movimentacao.create({
-          data: {
-            tipo: 'TRANSFERENCIA',
-            produtoId: bem.produtoId,
-            bemId: id,
-            estoqueId: bem.estoqueId,
-            estoqueDestinoId: dto.estoqueId,
-            quantidade: 1,
-            usuarioId: usuario.id,
-          },
-        });
-      }
-      if (dto.situacao === 'BAIXADO' && bem.situacao !== 'BAIXADO')
-        await tx.movimentacao.create({
-          data: {
-            tipo: 'BAIXA',
-            produtoId: bem.produtoId,
-            bemId: id,
-            estoqueId: dto.estoqueId ?? bem.estoqueId,
-            quantidade: 1,
-            usuarioId: usuario.id,
-          },
-        });
+      validarEdicaoDoBem(bem, dto);
+      await this.registrarMovimentosDaEdicao(tx, bem, dto, usuario);
       return tx.bem.update({
         where: { id },
         data: dto,
         include: { produto: true, estoque: true },
       });
     });
+  }
+  // Troca de estoque gera TRANSFERENCIA; passar a BAIXADO gera BAIXA (ESCOPO 5.3).
+  private async registrarMovimentosDaEdicao(
+    tx: Prisma.TransactionClient,
+    bem: Bem,
+    dto: AtualizarBemDto,
+    usuario: UsuarioAutenticado,
+  ) {
+    const movimento = {
+      produtoId: bem.produtoId,
+      bemId: bem.id,
+      quantidade: 1,
+    };
+    if (mudaEstoque(bem, dto)) {
+      const destino = await tx.estoque.findUnique({
+        where: { id: dto.estoqueId },
+      });
+      if (!destino?.ativo)
+        throw new BadRequestException(
+          'Estoque de destino desativado ou inexistente.',
+        );
+      await tx.movimentacao.create({
+        data: {
+          ...movimento,
+          tipo: TipoMovimentacao.TRANSFERENCIA,
+          estoqueId: bem.estoqueId,
+          estoqueDestinoId: dto.estoqueId,
+          usuarioId: usuario.id,
+        },
+      });
+    }
+    if (
+      dto.situacao === SituacaoBem.BAIXADO &&
+      bem.situacao !== SituacaoBem.BAIXADO
+    )
+      await tx.movimentacao.create({
+        data: {
+          ...movimento,
+          tipo: TipoMovimentacao.BAIXA,
+          estoqueId: dto.estoqueId ?? bem.estoqueId,
+          usuarioId: usuario.id,
+        },
+      });
   }
   async historicoBem(id: number, usuario: UsuarioAutenticado) {
     const bem = await this.prisma.bem.findUnique({ where: { id } });
@@ -290,7 +326,7 @@ export class OperacoesService {
       termoAssinadoDisponivel: !!e.arquivoTermoAssinado,
       numeroTermo: numeroTermo(e),
       atrasado:
-        e.status !== 'DEVOLVIDO' &&
+        e.status !== StatusEmprestimo.DEVOLVIDO &&
         !!e.prazoDevolucao &&
         e.prazoDevolucao.toISOString().slice(0, 10) < hojeRecife(),
       podeGerenciar: ids.has(e.estoqueId),
@@ -327,7 +363,7 @@ export class OperacoesService {
       });
       if (!tomador) throw new NotFoundException('Tomador não encontrado.');
       const acessivel =
-        usuario.papeis.includes('admin') ||
+        usuario.papeis.includes(PAPEL_ADMIN) ||
         !(await tx.emprestimo.count({ where: { tomadorId: tomador.id } })) ||
         !!(await tx.emprestimo.count({
           where: {
@@ -350,16 +386,19 @@ export class OperacoesService {
         bens.length !== dto.bemIds.length ||
         bens.some(
           (b) =>
-            b.situacao !== 'DISPONIVEL' ||
-            b.setorProprietario.toUpperCase() !== 'GERINFRA' ||
+            b.situacao !== SituacaoBem.DISPONIVEL ||
+            !ehDaGerinfra(b.setorProprietario) ||
             !b.produto.ativo ||
-            b.produto.tipoControle !== 'PATRIMONIAL',
+            b.produto.tipoControle !== TipoControle.PATRIMONIAL,
         )
       )
         throw new ConflictException(
           'Escolha apenas bens disponíveis da GERINFRA neste estoque.',
         );
-      if (dto.prazoDevolucao === null && tomador.tipoVinculo !== 'SERVIDOR')
+      if (
+        dto.prazoDevolucao === null &&
+        tomador.tipoVinculo !== TipoVinculo.SERVIDOR
+      )
         throw new BadRequestException(
           'Prazo indefinido é permitido somente para servidores.',
         );
@@ -399,11 +438,11 @@ export class OperacoesService {
       for (const bem of bens) {
         await tx.bem.update({
           where: { id: bem.id },
-          data: { situacao: 'EMPRESTADO' },
+          data: { situacao: SituacaoBem.EMPRESTADO },
         });
         await tx.movimentacao.create({
           data: {
-            tipo: 'EMPRESTIMO',
+            tipo: TipoMovimentacao.EMPRESTIMO,
             produtoId: bem.produtoId,
             bemId: bem.id,
             estoqueId: bem.estoqueId,
@@ -443,11 +482,11 @@ export class OperacoesService {
         });
         await tx.bem.update({
           where: { id: item.bemId },
-          data: { situacao: 'DISPONIVEL' },
+          data: { situacao: SituacaoBem.DISPONIVEL },
         });
         await tx.movimentacao.create({
           data: {
-            tipo: 'DEVOLUCAO',
+            tipo: TipoMovimentacao.DEVOLUCAO,
             produtoId: item.bem.produtoId,
             bemId: item.bemId,
             estoqueId: e.estoqueId,
@@ -463,56 +502,12 @@ export class OperacoesService {
       });
       return tx.emprestimo.update({
         where: { id },
-        data: { status: restantes ? 'DEVOLVIDO_PARCIAL' : 'DEVOLVIDO' },
+        data: {
+          status: restantes
+            ? StatusEmprestimo.DEVOLVIDO_PARCIAL
+            : StatusEmprestimo.DEVOLVIDO,
+        },
       });
     });
-  }
-  async dashboard(usuario: UsuarioAutenticado) {
-    const estoques = await this.prisma.estoque.findMany({
-      where: { ...this.permissoes.estoquesVisiveis(usuario), ativo: true },
-      orderBy: { nome: 'asc' },
-    });
-    const [bens, emprestimos, config, alertas] = await Promise.all([
-      this.listarBens(usuario),
-      this.listarEmprestimos(usuario),
-      this.configuracao(),
-      this.movimentos.listarAlertasVisiveis(usuario),
-    ]);
-    const saldos = await Promise.all(
-      estoques.map(async (estoque) => ({
-        estoque,
-        saldos: await this.movimentos.listarSaldos(estoque.id, {}, usuario),
-      })),
-    );
-    const hoje = new Date(hojeRecife() + 'T00:00:00-03:00');
-    const movimentosHoje = await this.prisma.movimentacao.count({
-      where: {
-        estoque: this.permissoes.estoquesVisiveis(usuario),
-        dataHora: { gte: hoje },
-      },
-    });
-    const produtos = new Set([
-      ...bens.map((b) => b.produtoId),
-      ...saldos.flatMap((s) => s.saldos.map((p) => p.produto.id)),
-    ]);
-    return {
-      totalProdutos: produtos.size,
-      totalBens: bens.length,
-      movimentosHoje,
-      emprestimosAbertos: emprestimos.filter((e) => e.status !== 'DEVOLVIDO')
-        .length,
-      alertas: config.alertasAtivos ? alertas : [],
-      saldos,
-      atrasados: emprestimos.filter((e) => e.atrasado),
-      ultimosEmprestimos: emprestimos.slice(0, 5),
-      termosPendentes: emprestimos.filter((e) => e.statusTermo !== 'ASSINADO'),
-      estoques: estoques.map((e) => ({
-        ...e,
-        bens: bens.filter((b) => b.estoqueId === e.id).length,
-        emprestados: bens.filter(
-          (b) => b.estoqueId === e.id && b.situacao === 'EMPRESTADO',
-        ).length,
-      })),
-    };
   }
 }

@@ -1,0 +1,2 @@
+Arquivos analisados: 79
+Ciclos encontrados: 0
