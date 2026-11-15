@@ -12,7 +12,8 @@
   "collectCoverageFrom": [
     "src/modules/movimentacoes/movimentacoes.service.ts",
     "src/modules/operacoes/operacoes.service.ts",
-    "src/modules/estoques-minimos/estoques-minimos.service.ts"
+    "src/modules/estoques-minimos/estoques-minimos.service.ts",
+    "src/prisma/transacao.ts"
   ],
   "coverageReporters": ["html", "text-summary", "json-summary"]
 }

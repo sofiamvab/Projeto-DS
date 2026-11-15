@@ -11,6 +11,10 @@ import {
   TipoMovimentacao,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  ehViolacaoDeUnicidade,
+  executarSerializavel,
+} from '../../prisma/transacao';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { EstornarMovimentacaoDto } from './dto/estornar-movimentacao.dto';
@@ -262,10 +266,7 @@ export class MovimentacoesService {
       });
     } catch (erro) {
       // Dois estornos simultâneos: o índice único barra o segundo.
-      if (
-        erro instanceof Prisma.PrismaClientKnownRequestError &&
-        erro.code === 'P2002'
-      ) {
+      if (ehViolacaoDeUnicidade(erro)) {
         throw new ConflictException('Esta movimentação já foi estornada.');
       }
       throw erro;
@@ -578,21 +579,14 @@ export class MovimentacoesService {
 
   // Serializable: duas operações simultâneas não podem ler o mesmo saldo e
   // deixá-lo negativo; uma delas falha por conflito de serialização e vira 409.
-  private async emTransacao<T>(
+  private emTransacao<T>(
     operacao: (transacao: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    try {
-      return await this.prisma.$transaction(operacao, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (erro) {
-      if (ehConflitoDeSerializacao(erro)) {
-        throw new ConflictException(
-          'O saldo foi alterado durante a operação. Tente novamente.',
-        );
-      }
-      throw erro;
-    }
+    return executarSerializavel(
+      this.prisma,
+      operacao,
+      'O saldo foi alterado durante a operação. Tente novamente.',
+    );
   }
 
   private async validarEstoque(
@@ -667,20 +661,6 @@ function validarDataHora(dataHora?: string) {
     );
   }
   return data;
-}
-
-// O PostgreSQL recusa a transação com o código 40001. Durante uma consulta, o
-// Prisma devolve P2034; no COMMIT, o erro chega direto do driver adapter.
-function ehConflitoDeSerializacao(erro: unknown) {
-  if (erro instanceof Prisma.PrismaClientKnownRequestError) {
-    return erro.code === 'P2034';
-  }
-  return (
-    erro instanceof Error &&
-    erro.name === 'DriverAdapterError' &&
-    (erro.cause as { kind?: unknown } | undefined)?.kind ===
-      'TransactionWriteConflict'
-  );
 }
 
 function ehAguaMineral(nomeCategoria: string) {

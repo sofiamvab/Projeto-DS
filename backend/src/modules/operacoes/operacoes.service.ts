@@ -16,6 +16,10 @@ import {
   TipoVinculo,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  ehViolacaoDeUnicidade,
+  executarSerializavel,
+} from '../../prisma/transacao';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
@@ -127,25 +131,15 @@ export class OperacoesService {
       update: dto,
     });
   }
-  private async transacao<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    try {
-      return await this.prisma.$transaction(fn, {
-        isolationLevel: 'Serializable',
-      });
-    } catch (e) {
-      if (
-        (e instanceof Prisma.PrismaClientKnownRequestError &&
-          ['P2034', 'P2002'].includes(e.code)) ||
-        (e instanceof Error &&
-          e.name === 'DriverAdapterError' &&
-          (e.cause as { kind?: string })?.kind === 'TransactionWriteConflict')
-      ) {
-        throw new ConflictException(
-          'Os dados foram alterados durante a operação ou já estão em uso. Atualize e tente novamente.',
-        );
-      }
-      throw e;
-    }
+  // Aqui a violação de unicidade (ex.: tombamento repetido, dois termos com o
+  // mesmo número) também vira 409.
+  private transacao<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return executarSerializavel(
+      this.prisma,
+      fn,
+      'Os dados foram alterados durante a operação ou já estão em uso. Atualize e tente novamente.',
+      ehViolacaoDeUnicidade,
+    );
   }
   async listarBens(usuario: UsuarioAutenticado, estoqueId?: number) {
     if (estoqueId)
