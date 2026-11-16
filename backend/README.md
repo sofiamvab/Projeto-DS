@@ -24,6 +24,22 @@ API em NestJS 11 com Node.js 24 (TypeScript), PostgreSQL e Prisma 7. Estrutura, 
 
 Depois de um `git pull` que traga mudanças em `prisma/`, rode `npx prisma migrate dev` de novo. Ele aplica as migrations novas e regenera o cliente. Sem isso, o TypeScript e o lint não reconhecem os modelos novos.
 
+## Dependências de segurança
+
+O `package.json` aplica overrides pontuais, mantendo o NestJS 11:
+
+| Dependência | Versão fixada | Aviso corrigido |
+| --- | --- | --- |
+| `multer`, sob `@nestjs/platform-express` | `2.5.0` | [GHSA-q7qp-rjg7-q26m](https://github.com/advisories/GHSA-q7qp-rjg7-q26m) |
+| `js-yaml`, sob `@nestjs/swagger` | `5.4.1` | [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm) |
+| `body-parser` | `2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) |
+
+Os overrides de `multer` e `js-yaml` substituem versões exatas exigidas pelos
+pacotes NestJS atuais. O de `js-yaml` fica restrito ao Swagger para preservar
+as versões principais usadas pelas ferramentas de desenvolvimento. O lockfile
+registra a árvore instalada; use `npm ci` e confira `npm audit --omit=dev`.
+Reavalie os overrides ao atualizar os pacotes que os exigem.
+
 ## Login
 
 Toda rota exige um token do Keycloak no cabeçalho `Authorization: Bearer <token>`, exceto `GET /api/health`. O backend:
