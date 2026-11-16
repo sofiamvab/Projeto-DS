@@ -295,6 +295,7 @@ Copie `.env.example` para `.env` e ajuste os valores. Cada variável nova deve e
 | `KEYCLOAK_REALM` | — | realm, ex.: `estoque-cin` |
 | `KEYCLOAK_CLIENT_ID` | — | client do front; tokens de outro client são recusados. Vazio = não confere |
 | `AUTH_DEV_USUARIO` | vazio | só em desenvolvimento: `admin`, `gestor` ou `consulta` desligam o login |
+| `UPLOADS_DIR` | `uploads/termos` | pasta dos termos assinados. **É o que precisa entrar no backup**: os arquivos não ficam no banco, só o nome deles |
 
 ## Estrutura
 
