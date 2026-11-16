@@ -70,8 +70,8 @@ foram antecipados endpoints de bens, movimentações, saldo, alertas ou emprést
 Keycloak/LDAP institucional não foi exercitado nesta revisão do backend.
 
 Na revisão inicial, a API do GitHub retornou 403 ao consultar o repositório; não foi possível abrir
-PR nem confirmar CI remota ou revisão cruzada. O fluxo de integração definido
-no [CONTRIBUTING](../CONTRIBUTING.md) exige PR, CI e revisão de outra frente.
+PR nem confirmar CI remota. O fluxo de integração definido
+no [CONTRIBUTING](../CONTRIBUTING.md) exige PR e CI passando.
 Os resultados acima são verificações locais e não registram essas aprovações.
 
 ## Atualização do PR #12
