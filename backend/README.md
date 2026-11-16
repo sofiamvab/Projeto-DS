@@ -255,6 +255,9 @@ Copie `.env.example` para `.env` e ajuste os valores. Cada variável nova deve e
 | `KEYCLOAK_REALM` | — | realm, ex.: `estoque-cin` |
 | `KEYCLOAK_CLIENT_ID` | — | client do front; tokens de outro client são recusados. Vazio = não confere |
 | `AUTH_DEV_USUARIO` | vazio | só em desenvolvimento: `admin`, `gestor` ou `consulta` desligam o login |
+| `RATE_LIMIT_MAXIMO` | `300` | requisições por IP dentro da janela |
+| `RATE_LIMIT_JANELA_MS` | `60000` | tamanho da janela do limite, em milissegundos |
+| `NODE_ENV` | — | `production` fecha `/api/docs` e impede a API de subir com `AUTH_DEV_USUARIO` ligado |
 
 ## Estrutura
 

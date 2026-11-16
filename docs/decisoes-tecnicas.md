@@ -31,6 +31,11 @@ Registra as decisões **em uso** no código e o motivo de cada uma. As decisões
 | Papel `gestor_consulta` | Consulta **todos** os estoques, só leitura, sem precisar de grupo (decidido em 21/10/2026) | É um papel global da chefia (ESCOPO, seção 3) |
 | Estoque sem acesso | Responde 404, como se não existisse; quem só consulta e tenta alterar recebe 403 | Não revela estoques de outros setores |
 | Erros do banco | Filtro global: duplicado → 409, inexistente → 404, relacionamento inválido → 400 | Mensagens claras sem tratamento em cada service |
+| CPF e telefone do tomador | Completos para o admin, para quem gerencia o estoque de algum empréstimo do tomador e para quem o cadastrou (`Tomador.criadoPorId`); mascarados para os demais. Quem pode editar é exatamente quem vê sem máscara (decidido em 15/11/2026) | ESCOPO, seção 11 (LGPD). O cadastrante entra na regra porque, sem ele, corrigir um erro de digitação dependeria de um admin. Alinhar edição e leitura evita que a tela grave a máscara por cima do telefone real |
+| Cabeçalhos de segurança | `helmet` no `configurarApp`, com CSP liberando inline para o Swagger UI e `crossOriginResourcePolicy: cross-origin` para o front baixar PDFs | ESCOPO, seção 11. **Protege as respostas desta API, não as telas em React**, que são servidas de outro endereço e precisam do próprio CSP |
+| Documentação da API | `/api/docs` só fora de `NODE_ENV=production` | As rotas do Swagger ficam fora dos guards do Nest e descrevem toda a API |
+| Limite de requisições | `@nestjs/throttler` como guard global, 300 por minuto por IP, configurável por `RATE_LIMIT_MAXIMO` e `RATE_LIMIT_JANELA_MS` | ESCOPO, seção 11. Padrão folgado de propósito: a suíte e2e dispara mais de 170 requisições do mesmo IP |
+| Termo assinado | Devolvido como `attachment`, não aberto na origem da API | É arquivo enviado por usuário |
 
 ## Catálogo compartilhado — Frente 2
 
