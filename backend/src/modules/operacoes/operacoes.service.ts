@@ -64,6 +64,16 @@ const SITUACOES_FINAIS: SituacaoBem[] = [
   SituacaoBem.DOADO,
 ];
 
+// Valor que o campo terá depois da edição. `campo in dto` separa "não veio no
+// corpo" (mantém o que está gravado) de "veio para ser apagado" (null ou em
+// branco). O `??` tratava os dois como ausência, devolvia o valor antigo para
+// a validação e deixava o bem ser gravado sem identificação (defeito D-01).
+const valorFinal = (
+  bem: Bem,
+  dto: AtualizarBemDto,
+  campo: 'tombamento' | 'numeroSerie',
+) => (campo in dto ? dto[campo] : bem[campo]);
+
 const mudaEstoque = (bem: Bem, dto: AtualizarBemDto) =>
   !!dto.estoqueId && dto.estoqueId !== bem.estoqueId;
 const mudaSituacao = (bem: Bem, dto: AtualizarBemDto) =>
@@ -92,8 +102,8 @@ function validarEdicaoDoBem(bem: Bem, dto: AtualizarBemDto) {
       'Use o módulo de empréstimos para emprestar o bem.',
     );
   if (
-    !(dto.tombamento ?? bem.tombamento) &&
-    !(dto.numeroSerie ?? bem.numeroSerie)
+    !valorFinal(bem, dto, 'tombamento') &&
+    !valorFinal(bem, dto, 'numeroSerie')
   )
     throw new BadRequestException('Informe tombamento ou número de série.');
   if (
