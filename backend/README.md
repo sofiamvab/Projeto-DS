@@ -31,7 +31,7 @@ O `package.json` aplica overrides pontuais, mantendo o NestJS 11:
 | Dependência | Versão fixada | Aviso corrigido |
 | --- | --- | --- |
 | `multer`, sob `@nestjs/platform-express` | `2.5.0` | [GHSA-q7qp-rjg7-q26m](https://github.com/advisories/GHSA-q7qp-rjg7-q26m) |
-| `js-yaml`, sob `@nestjs/swagger` | `5.4.1` | [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm) |
+| `js-yaml`, sob `@nestjs/swagger` | `5.5.0` | [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm) |
 | `body-parser` | `2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) |
 
 Os overrides de `multer` e `js-yaml` substituem versões exatas exigidas pelos
