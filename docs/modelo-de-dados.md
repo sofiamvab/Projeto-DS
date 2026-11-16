@@ -56,7 +56,7 @@ O saldo nunca é gravado: é calculado a partir das movimentações. Elas **não
 
 | Tabela | Campos principais | Observações |
 | --- | --- | --- |
-| `Tomador` | `nome`, `tipoVinculo` (`ALUNO` \| `SERVIDOR` \| `CELETISTA_TERCEIRIZADO`), `cpf`, `siape`, `curso`, `lotacao`, `cargo`, `telefone`, `email` | CPF e SIAPE únicos **(a confirmar)**. Campos obrigatórios por tipo validados na aplicação (ESCOPO 4). CPF e telefone só para quem gerencia o estoque (LGPD). |
+| `Tomador` | `nome`, `tipoVinculo` (`ALUNO` \| `SERVIDOR` \| `CELETISTA_TERCEIRIZADO`), `cpf`, `siape`, `curso`, `lotacao`, `cargo`, `telefone`, `email`, `criadoPorId` | CPF e SIAPE únicos **(a confirmar)**. Campos obrigatórios por tipo validados na aplicação (ESCOPO 4). CPF e telefone completos só para o admin, para quem gerencia o estoque de um empréstimo deste tomador e para quem cadastrou (`criadoPorId`); para os demais vão mascarados (LGPD, ESCOPO 11). `criadoPorId` é nulo nos cadastros anteriores à coluna, que por isso ficam mascarados até terem um empréstimo. |
 | `Emprestimo` | `ano` + `numero` (únicos juntos), `tomadorId`, `estoqueId`, `unidadeAcautelamento`, `dataRetirada`, `prazoDevolucao`, `status`, `statusTermo`, `arquivoTermoAssinado`, `usuarioResponsavelId`, `observacoes` | Número do termo exibido como `012/2026` **(a confirmar)**. `prazoDevolucao` nulo = "INDEFINIDO" (só servidor). |
 | `EmprestimoItem` | `emprestimoId`, `bemId`, `dataDevolucao`, `estadoDevolucao`, `observacaoDevolucao`, `usuarioDevolucaoId` | **Um bem não pode estar em dois empréstimos sem devolução** (regra no banco). A devolução pode ser item a item. |
 
