@@ -3,20 +3,54 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { numeroTermo, OperacoesService } from '../operacoes/operacoes.service';
+
+export const PASTA_PADRAO_UPLOADS = 'uploads/termos';
+
+const TIPOS: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+};
+
+// Nome que `salvarUpload` gera: UUID v4 + extensão conhecida.
+const NOME_DE_ARQUIVO =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|png|jpg)$/;
+
+// O banco guarda só o nome do arquivo. Até 16/11/2026 guardava o caminho
+// absoluto da máquina que recebeu o upload, o que quebrava os anexos assim que
+// a API subisse de outra pasta. Esta função aceita os dois formatos e devolve
+// sempre o nome — o separador do Windows entra porque os caminhos antigos
+// foram gravados pelo sistema de quem anexou.
+//
+// Validar contra o formato esperado também fecha travessia de diretório: um
+// valor como "../../.env" não passa.
+export function nomeDoArquivo(valor: string): string | null {
+  const nome = valor.split(/[/\\]/).pop() ?? '';
+  return NOME_DE_ARQUIVO.test(nome) ? nome : null;
+}
 
 @Injectable()
 export class TermosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly operacoes: OperacoesService,
+    private readonly config: ConfigService,
   ) {}
+  // Pasta dos termos assinados. Vem do ambiente para não depender de onde a
+  // API foi iniciada, e para deixar claro o que precisa entrar no backup.
+  private get pasta(): string {
+    return resolve(
+      this.config.get<string>('UPLOADS_DIR', PASTA_PADRAO_UPLOADS),
+    );
+  }
   async gerarPdf(id: number, usuario: UsuarioAutenticado): Promise<Buffer> {
     await this.operacoes.autorizarTermo(id, usuario);
     const e = await this.prisma.emprestimo.findUniqueOrThrow({
@@ -195,23 +229,19 @@ export class TermosService {
       throw new BadRequestException(
         'Formato inválido. Envie PDF, JPEG ou PNG.',
       );
-    const pasta = resolve('uploads/termos');
+    const pasta = this.pasta;
     await mkdir(pasta, { recursive: true });
-    const caminho = join(
-      pasta,
-      randomUUID() + (pdf ? '.pdf' : png ? '.png' : '.jpg'),
-    );
+    const nome = randomUUID() + (pdf ? '.pdf' : png ? '.png' : '.jpg');
+    const caminho = join(pasta, nome);
     await writeFile(caminho, b, { flag: 'wx' });
     try {
       const atualizado = await this.prisma.emprestimo.update({
         where: { id },
-        data: { arquivoTermoAssinado: caminho, statusTermo: 'ASSINADO' },
+        data: { arquivoTermoAssinado: nome, statusTermo: 'ASSINADO' },
       });
-      if (
-        e.arquivoTermoAssinado &&
-        resolve(e.arquivoTermoAssinado).startsWith(pasta + sep)
-      )
-        await unlink(e.arquivoTermoAssinado).catch(() => undefined);
+      const anterior =
+        e.arquivoTermoAssinado && nomeDoArquivo(e.arquivoTermoAssinado);
+      if (anterior) await unlink(join(pasta, anterior)).catch(() => undefined);
       return { id: atualizado.id, statusTermo: atualizado.statusTermo };
     } catch (erro) {
       await unlink(caminho).catch(() => undefined);
@@ -222,17 +252,12 @@ export class TermosService {
     const e = await this.operacoes.autorizarTermo(id, usuario);
     if (!e.arquivoTermoAssinado)
       throw new NotFoundException('Termo assinado não anexado.');
-    const caminho = resolve(e.arquivoTermoAssinado);
-    if (!caminho.startsWith(resolve('uploads/termos') + sep))
-      throw new NotFoundException('Arquivo não encontrado.');
+    const nome = nomeDoArquivo(e.arquivoTermoAssinado);
+    if (!nome) throw new NotFoundException('Arquivo não encontrado.');
     try {
       return {
-        buffer: await readFile(caminho),
-        tipo: caminho.endsWith('.pdf')
-          ? 'application/pdf'
-          : caminho.endsWith('.png')
-            ? 'image/png'
-            : 'image/jpeg',
+        buffer: await readFile(join(this.pasta, nome)),
+        tipo: TIPOS[nome.split('.').pop()!],
       };
     } catch {
       throw new NotFoundException(

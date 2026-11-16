@@ -78,6 +78,7 @@ export interface Saldo {
   saldo: number;
   quantidadeMinima: number | null;
   estoqueBaixo: boolean;
+  porSituacao?: Record<string, number>;
 }
 export interface Alerta {
   estoque: Estoque;

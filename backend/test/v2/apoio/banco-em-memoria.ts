@@ -216,6 +216,35 @@ export class BancoEmMemoria {
       ),
   };
 
+  bem = {
+    groupBy: ({
+      where,
+    }: {
+      where: { estoqueId: number; produtoId?: number; produto?: FiltroProduto };
+    }) => {
+      const grupos = new Map<
+        string,
+        { produtoId: number; situacao: string; _count: { _all: number } }
+      >();
+      for (const b of this.bens.filter(
+        (b) =>
+          b.estoqueId === where.estoqueId &&
+          (where.produtoId === undefined || b.produtoId === where.produtoId) &&
+          this.casaProduto(b.produtoId, where.produto),
+      )) {
+        const chave = `${b.produtoId}|${b.situacao}`;
+        const grupo = grupos.get(chave) ?? {
+          produtoId: b.produtoId,
+          situacao: b.situacao,
+          _count: { _all: 0 },
+        };
+        grupo._count._all++;
+        grupos.set(chave, grupo);
+      }
+      return Promise.resolve([...grupos.values()]);
+    },
+  };
+
   movimentacao = {
     groupBy: ({ by, where }: { by: string[]; where: FiltroMovimentacao }) => {
       const grupos = new Map<

@@ -1,5 +1,12 @@
 # Indicadores — suítes v1 (LLM) e v2 (revisada)
 
+> **Após a correção do S-01:** a suíte v2 passa a 249/249 testes, incluindo o
+> CT-F-07 e uma verificação adicional da listagem patrimonial. A medição abaixo
+> e os relatórios/PDFs da Sprint 3 são históricos, anteriores a essa correção.
+> A v1 permanece congelada: a expectativa de 400 para patrimônio e o mock da
+> listagem não representam o contrato corrigido. Resultados da correção ficam
+> registrados separadamente no PR do S-01, sem reescrever o experimento.
+
 > Medição refeita em 15/11/2026, com `npm run test:v1` e `npm run test:v2`.
 > Ferramentas: **Jest 30 + ts-jest** para execução e **istanbul** (cobertura embutida no Jest, repórteres `html`, `text-summary` e `json-summary`).
 > Cobertura restrita aos services das user stories escolhidas (`backend/test/jest-sprint3.json`):
