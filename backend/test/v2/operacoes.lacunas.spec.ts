@@ -213,14 +213,90 @@ describe('OperacoesService — lacunas da v1 (v2)', () => {
 
     it('CT-C-17: bem só com tombamento, edição apaga o tombamento (null) → recusada (defeito D-01)', async () => {
       // Técnica: partição (inválida: remove o único identificador) — Requisito: CA-C8 / ESCOPO 4
-      // O DTO aceita `null` (@IsOptional). No service, `dto.tombamento ?? bem.tombamento`
-      // troca o null pelo valor antigo, a checagem passa e o bem é gravado sem
-      // tombamento e sem série. Este teste FALHA de propósito: defeito D-01.
+      // Este teste revelou o defeito D-01: o DTO aceita `null` (@IsOptional) e
+      // `dto.tombamento ?? bem.tombamento` trocava o null pelo valor antigo, de
+      // modo que a checagem passava e o bem era gravado sem tombamento e sem
+      // série. Falhava de propósito até a correção de 15/11/2026 (`valorFinal`).
       const dto = plainToInstance(AtualizarBemDto, { tombamento: null });
       await expect(
         service.atualizarBem(100, dto, gestor),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.bem.update).not.toHaveBeenCalled();
+    });
+
+    it('CT-C-22: bem só com número de série, edição apaga o número de série (null) → recusada', async () => {
+      // Técnica: partição (inválida: remove o único identificador, pelo outro campo)
+      // — Requisito: CA-C8 / ESCOPO 4. Caso simétrico do CT-C-17: a regra vale
+      // para os dois identificadores, não só para o tombamento.
+      prisma.bem.findUniqueOrThrow.mockResolvedValue(
+        bem({ tombamento: null, numeroSerie: 'SN-1' }),
+      );
+      const dto = plainToInstance(AtualizarBemDto, { numeroSerie: null });
+      await expect(
+        service.atualizarBem(100, dto, gestor),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.bem.update).not.toHaveBeenCalled();
+    });
+
+    it('CT-C-23: bem só com tombamento, edição apaga o tombamento com "" (caminho da tela) → recusada', async () => {
+      // Técnica: valor-limite (string vazia) — Requisito: CA-C8 / ESCOPO 4.
+      // O formulário envia Record<string, string>: campo limpo chega como "",
+      // nunca como null. É este o caminho que o usuário percorre de verdade.
+      const dto = plainToInstance(AtualizarBemDto, { tombamento: '' });
+      await expect(
+        service.atualizarBem(100, dto, gestor),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.bem.update).not.toHaveBeenCalled();
+    });
+
+    it('CT-C-24: bem com os dois, edição apaga o número de série com "" → aceita e grava null', async () => {
+      // Técnica: partição (válida: remove um, fica o outro, pelo caminho da tela)
+      // — Requisito: CA-C8 / ESCOPO 4. "" e null precisam significar a mesma
+      // coisa: sem isso a tela mostra sucesso e o campo continua preenchido.
+      prisma.bem.findUniqueOrThrow.mockResolvedValue(
+        bem({ numeroSerie: 'SN-1' }),
+      );
+      const dto = plainToInstance(AtualizarBemDto, { numeroSerie: '' });
+      await service.atualizarBem(100, dto, gestor);
+      expect(dadosDe(prisma.bem.update)).toMatchObject({ numeroSerie: null });
+    });
+
+    it('CT-C-25: edição que apaga tombamento e número de série juntos → recusada', async () => {
+      // Técnica: partição (inválida: remove os dois de uma vez) — Requisito: CA-C8 / ESCOPO 4
+      prisma.bem.findUniqueOrThrow.mockResolvedValue(
+        bem({ numeroSerie: 'SN-1' }),
+      );
+      const dto = plainToInstance(AtualizarBemDto, {
+        tombamento: null,
+        numeroSerie: null,
+      });
+      await expect(
+        service.atualizarBem(100, dto, gestor),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.bem.update).not.toHaveBeenCalled();
+    });
+
+    it('CT-C-26: DTO de edição recusa null nos campos sem valor nulo no banco', async () => {
+      // Técnica: partição (inválida: null em coluna NOT NULL) — Requisito: ESCOPO 4 / modelo-de-dados
+      // `@IsOptional()` pula a validação para null e para undefined. Nos campos
+      // que o banco não aceita nulos, o null passava direto e só estourava no
+      // Prisma, virando 500 em vez de 400.
+      for (const campo of [
+        { produtoId: null },
+        { estoqueId: null },
+        { situacao: null },
+        { setorProprietario: null },
+      ]) {
+        const dto = plainToInstance(AtualizarBemDto, campo);
+        expect(await validate(dto)).not.toHaveLength(0);
+      }
+    });
+
+    it('CT-C-27: DTO de edição aceita a ausência desses mesmos campos', async () => {
+      // Técnica: partição (válida: campo ausente) — Requisito: ESCOPO 4.
+      // Par válido do CT-C-26: ausente continua significando "não mexer".
+      const dto = plainToInstance(AtualizarBemDto, { observacoes: 'x' });
+      expect(await validate(dto)).toHaveLength(0);
     });
 
     it('CT-C-19: troca de estoque gera TRANSFERENCIA de quantidade 1 da origem para o destino', async () => {

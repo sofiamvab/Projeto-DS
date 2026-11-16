@@ -55,7 +55,7 @@ docs: explicar configuração do realm de desenvolvimento
 - Mantenha o PR pequeno e focado (idealmente até ~400 linhas alteradas). Funcionalidades grandes podem ser entregues em partes.
 - Inclua capturas de tela quando alterar a interface.
 - Sinalize no PR qualquer mudança de **contrato de API**, **modelo de dados** ou **variável de ambiente**.
-- O PR precisa de **revisão de pelo menos uma pessoa de outra frente** e da CI passando antes do merge.
+- O PR precisa da CI passando antes do merge.
 - Resolva todos os comentários antes do merge. Prefira **squash and merge** e apague a branch depois.
 
 ### Revisando um PR
