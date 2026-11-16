@@ -22,6 +22,7 @@ import {
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { mascararDadosPessoais } from '../tomadores/dados-pessoais';
 import { validarTomador } from '../tomadores/tomadores.service';
 import {
   AtualizarBemDto,
@@ -342,11 +343,7 @@ export class OperacoesService {
       podeGerenciar: ids.has(e.estoqueId),
       tomador: ids.has(e.estoqueId)
         ? e.tomador
-        : {
-            ...e.tomador,
-            cpf: e.tomador.cpf ? '***.***.***-**' : null,
-            telefone: e.tomador.telefone ? '(**) *****-****' : null,
-          },
+        : mascararDadosPessoais(e.tomador),
     }));
   }
   async autorizarTermo(id: number, usuario: UsuarioAutenticado) {

@@ -55,9 +55,12 @@ export class TermosController {
     @Res() res: Response,
   ) {
     const arquivo = await this.termos.baixarAssinado(id, u);
+    const extensao = arquivo.tipo.split('/')[1].replace('jpeg', 'jpg');
     res
       .set({
         'Content-Type': arquivo.tipo,
+        // Arquivo enviado por usuário: baixa em vez de abrir na nossa origem.
+        'Content-Disposition': `attachment; filename="termo-${id}-assinado.${extensao}"`,
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       })

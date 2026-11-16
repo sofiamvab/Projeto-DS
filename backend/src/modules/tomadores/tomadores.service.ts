@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { PAPEL_ADMIN } from '../auth/usuario-autenticado';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { mascararDadosPessoais } from './dados-pessoais';
 import { CriarTomadorDto } from './dto/criar-tomador.dto';
 import { AtualizarTomadorDto } from './dto/atualizar-tomador.dto';
 
@@ -38,6 +39,7 @@ export class TomadoresService {
     if (usuario.papeis.includes(PAPEL_ADMIN)) return {};
     return {
       OR: [
+        { criadoPorId: usuario.id },
         {
           emprestimos: {
             some: { estoque: this.permissoes.estoquesVisiveis(usuario) },
@@ -56,18 +58,30 @@ export class TomadoresService {
       throw new ForbiddenException('Sem permissão para acessar tomadores.');
   }
   private proteger(t: Tomador, completo: boolean) {
-    return completo
-      ? t
-      : {
-          ...t,
-          cpf: t.cpf ? '***.***.***-**' : null,
-          telefone: t.telefone ? '(**) *****-****' : null,
-        };
+    return completo ? t : mascararDadosPessoais(t);
+  }
+  // Quem tem direito ao CPF e ao telefone sem máscara (LGPD, ESCOPO §11):
+  // o admin, quem gerencia o estoque de algum empréstimo deste tomador e quem
+  // o cadastrou. A mesma regra vale para editar: se a pessoa só enxerga a
+  // máscara, deixá-la salvar gravaria "(**) *****-****" por cima do telefone.
+  private temVinculo(
+    usuario: UsuarioAutenticado,
+    tomador: { criadoPorId: number | null },
+    estoquesDosEmprestimos: number[],
+    estoquesGerenciados: Set<number>,
+  ) {
+    return (
+      usuario.papeis.includes(PAPEL_ADMIN) ||
+      tomador.criadoPorId === usuario.id ||
+      estoquesDosEmprestimos.some((id) => estoquesGerenciados.has(id))
+    );
   }
   async criar(dto: CriarTomadorDto, usuario: UsuarioAutenticado) {
     await this.exigirAcesso(usuario, true);
     validarTomador(dto);
-    return this.prisma.tomador.create({ data: dto });
+    return this.prisma.tomador.create({
+      data: { ...dto, criadoPorId: usuario.id },
+    });
   }
   async listar(usuario: UsuarioAutenticado) {
     await this.exigirAcesso(usuario);
@@ -84,10 +98,12 @@ export class TomadoresService {
     return tomadores.map(({ emprestimos, ...t }) =>
       this.proteger(
         t,
-        usuario.papeis.includes(PAPEL_ADMIN) ||
-          (ids.size > 0 &&
-            (!emprestimos.length ||
-              emprestimos.some((e) => ids.has(e.estoqueId)))),
+        this.temVinculo(
+          usuario,
+          t,
+          emprestimos.map((e) => e.estoqueId),
+          ids,
+        ),
       ),
     );
   }
@@ -100,21 +116,22 @@ export class TomadoresService {
     await this.exigirAcesso(usuario, true);
     const t = await this.prisma.tomador.findFirst({
       where: { id, ...this.filtro(usuario) },
-      include: { _count: { select: { emprestimos: true } } },
     });
     if (!t) throw new NotFoundException('Tomador não encontrado.');
-    if (!usuario.papeis.includes(PAPEL_ADMIN) && t._count.emprestimos) {
-      const permitidos = await this.prisma.emprestimo.count({
+    // Mesma regra do `temVinculo`: só edita quem vê o cadastro sem máscara.
+    if (
+      !usuario.papeis.includes(PAPEL_ADMIN) &&
+      t.criadoPorId !== usuario.id &&
+      !(await this.prisma.emprestimo.count({
         where: {
           tomadorId: id,
           estoque: this.permissoes.estoquesGerenciaveis(usuario),
         },
-      });
-      if (!permitidos)
-        throw new ForbiddenException(
-          'Você não gerencia os empréstimos deste tomador.',
-        );
-    }
+      }))
+    )
+      throw new ForbiddenException(
+        'Você só pode editar tomadores que cadastrou ou que tenham empréstimo num estoque que você gerencia.',
+      );
     return t;
   }
   async atualizar(

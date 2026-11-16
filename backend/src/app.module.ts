@@ -15,10 +15,14 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { TomadoresModule } from './modules/tomadores/tomadores.module';
 import { TermosModule } from './modules/termos/termos.module';
+import { SegurancaModule } from './modules/seguranca/seguranca.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Antes do AuthModule: o limite por IP vale inclusive para quem não tem
+    // token, que é justamente quem mais tenta.
+    SegurancaModule,
     PrismaModule,
     AuthModule,
     HealthModule,

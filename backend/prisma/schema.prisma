@@ -104,6 +104,7 @@ model Usuario {
   movimentacoes          Movimentacao[]
   emprestimosRegistrados Emprestimo[]
   devolucoesRegistradas  EmprestimoItem[]
+  tomadoresCadastrados   Tomador[]
 }
 
 model Grupo {
@@ -294,9 +295,15 @@ model Tomador {
   cargo        String?
   telefone     String?
   email        String?
+  // Quem cadastrou. CPF e telefone completos só aparecem para o admin, para
+  // quem gerencia o estoque de um empréstimo deste tomador e para esta pessoa
+  // (LGPD, ESCOPO §11). Nulo nos cadastros anteriores a esta coluna: eles ficam
+  // mascarados até terem um empréstimo, que é o padrão mais seguro.
+  criadoPorId  Int?
   criadoEm     DateTime    @default(now())
   atualizadoEm DateTime    @updatedAt
 
+  criadoPor   Usuario?     @relation(fields: [criadoPorId], references: [id], onDelete: SetNull)
   emprestimos Emprestimo[]
 }
 
