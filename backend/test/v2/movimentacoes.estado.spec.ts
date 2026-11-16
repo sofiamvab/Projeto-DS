@@ -517,9 +517,8 @@ describe('MovimentacoesService com estado (v2)', () => {
     });
 
     it('CT-F-07: saldo de produto PATRIMONIAL = quantidade de bens no estoque (defeito S-01)', async () => {
-      // Técnica: partição (válida: produto PATRIMONIAL) — Requisito: CA-F4 / ESCOPO 5.2 (dúvida nº 10)
-      // Oráculo do ESCOPO 5.2. Hoje o service responde 400; este teste FALHA de
-      // propósito e documenta a suspeita S-01 de docs/testes/defeitos.md.
+      // Técnica: partição (válida: produto PATRIMONIAL) — Requisito: CA-F4 / ESCOPO 5.2.
+      // O total e as situações vêm dos bens, sem somar as movimentações.
       banco.addProduto({
         id: 20,
         descricao: 'Notebook',
@@ -529,10 +528,41 @@ describe('MovimentacoesService com estado (v2)', () => {
         { id: 1, produtoId: 20, estoqueId: A, situacao: 'DISPONIVEL' },
         { id: 2, produtoId: 20, estoqueId: A, situacao: 'DISPONIVEL' },
         { id: 3, produtoId: 20, estoqueId: A, situacao: 'EMPRESTADO' },
+        { id: 4, produtoId: 20, estoqueId: B, situacao: 'DISPONIVEL' },
       );
       await expect(service.buscarSaldo(A, 20, usuario)).resolves.toMatchObject({
         saldo: 3,
+        porSituacao: { DISPONIVEL: 2, EMPRESTADO: 1 },
       });
+    });
+
+    it('inclui patrimônio na listagem e respeita a busca e o estoque', async () => {
+      banco.addProduto({
+        id: 20,
+        descricao: 'Notebook',
+        tipoControle: 'PATRIMONIAL',
+      });
+      banco.addProduto({
+        id: 21,
+        descricao: 'Projetor',
+        tipoControle: 'PATRIMONIAL',
+      });
+      banco.bens.push(
+        { id: 1, produtoId: 20, estoqueId: A, situacao: 'DISPONIVEL' },
+        { id: 2, produtoId: 21, estoqueId: B, situacao: 'EM_USO' },
+      );
+      expect(await service.listarSaldos(A, {}, usuario)).toEqual([
+        expect.objectContaining({
+          produto: expect.objectContaining({ id: 20 }),
+          saldo: 1,
+        }),
+      ]);
+      expect(
+        await service.listarSaldos(A, { busca: 'projetor' }, usuario),
+      ).toEqual([]);
+      expect(
+        await service.listarSaldos(A, { categoriaId: 99 }, usuario),
+      ).toEqual([]);
     });
   });
 

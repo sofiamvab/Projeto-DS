@@ -25,6 +25,7 @@ describe('MovimentacoesService (v1-llm)', () => {
     estoque: { findUnique: jest.Mock; count: jest.Mock };
     produto: { findUnique: jest.Mock; findMany: jest.Mock };
     estoqueMinimo: { findUnique: jest.Mock; findMany: jest.Mock };
+    bem: { groupBy: jest.Mock };
     movimentacao: {
       groupBy: jest.Mock;
       create: jest.Mock;
@@ -84,6 +85,7 @@ describe('MovimentacoesService (v1-llm)', () => {
     jest.useFakeTimers({ now: AGORA });
     prisma = {
       $transaction: jest.fn(),
+      bem: { groupBy: jest.fn().mockResolvedValue([]) },
       estoque: {
         findUnique: jest.fn().mockResolvedValue({ ativo: true }),
         count: jest.fn().mockResolvedValue(1),
