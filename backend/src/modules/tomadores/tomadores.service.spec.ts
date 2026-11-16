@@ -191,6 +191,49 @@ describe('TomadoresService — privacidade de CPF e telefone', () => {
     });
   });
 
+  describe('filtro da consulta (where enviado ao Prisma)', () => {
+    // Revisão do PR #35: o `temVinculo` cobre a máscara, mas o `where` da
+    // consulta é quem decide se o registro chega a sair do banco. Sem o
+    // cadastrante no OR deste `where`, João deixa de ENCONTRAR o Pedro assim
+    // que alguém registra o primeiro empréstimo num estoque que ele não
+    // gerencia — 404 na listagem, no GET por id e na edição, mesmo sendo
+    // quem cadastrou. Os testes acima não pegam essa regressão porque o
+    // mock de `findMany`/`findFirst` devolve o registro sem aplicar o
+    // `where` de verdade; estes testes inspecionam o `where` em si.
+    it('listar: o OR inclui o cadastrante, não só os estoques visíveis', async () => {
+      // Técnica: caixa-branca (inspeciona o argumento passado ao Prisma) — Requisito: ESCOPO §11
+      montar([{ estoqueId: 20 }], []); // empréstimo num estoque que João não gerencia
+      await service.listar(joao);
+      const [{ where }] = prisma.tomador.findMany.mock.calls[0] as [
+        { where: { OR?: Dados[] } },
+      ];
+      expect(where.OR).toContainEqual({ criadoPorId: joao.id });
+    });
+
+    it('exigirEdicao: o OR inclui o cadastrante', async () => {
+      // Técnica: caixa-branca — Requisito: decisão de 15/11/2026
+      prisma.tomador.findFirst.mockResolvedValue({
+        ...pedro(),
+        _count: { emprestimos: 0 },
+      });
+      await service.atualizar(50, { nome: 'Pedro Silva' }, joao);
+      const [{ where }] = prisma.tomador.findFirst.mock.calls[0] as [
+        { where: { OR?: Dados[] } },
+      ];
+      expect(where.OR).toContainEqual({ criadoPorId: joao.id });
+    });
+
+    it('admin: o filtro fica vazio (sem restrição)', async () => {
+      // Técnica: partição (válida: papel admin) — Requisito: ESCOPO §3
+      montar([], []);
+      await service.listar(admin);
+      const [{ where }] = prisma.tomador.findMany.mock.calls[0] as [
+        { where: Dados },
+      ];
+      expect(where).toEqual({});
+    });
+  });
+
   describe('criar', () => {
     it('grava quem cadastrou', async () => {
       // Técnica: partição (válida) — Requisito: decisão de 15/11/2026

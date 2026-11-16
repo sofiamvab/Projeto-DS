@@ -39,6 +39,7 @@ export class TomadoresService {
     if (usuario.papeis.includes(PAPEL_ADMIN)) return {};
     return {
       OR: [
+        { criadoPorId: usuario.id },
         {
           emprestimos: {
             some: { estoque: this.permissoes.estoquesVisiveis(usuario) },
