@@ -22,12 +22,6 @@
     "test:v1": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c test/jest-sprint3.json test/v1-llm --coverage --coverageDirectory ../docs/testes/relatorios/v1 --passWithNoTests",
     "test:v2": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c test/jest-sprint3.json test/v2 --coverage --coverageDirectory ../docs/testes/relatorios/v2 --passWithNoTests"
   },
-  "_comentario_overrides": "Correções de segurança em dependências transitivas. O @nestjs/platform-express 11 fixa multer numa versão exata e o @nestjs/swagger 11 fixa js-yaml, então nenhum update alcança as versões corrigidas: elas só aparecem no Nest 12. Reavaliar e remover daqui quando o projeto subir para o Nest 12.",
-  "overrides": {
-    "multer": "^2.5.0",
-    "js-yaml": "^5.5.0",
-    "body-parser": "^2.4.0"
-  },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
