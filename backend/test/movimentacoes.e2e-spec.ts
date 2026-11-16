@@ -305,10 +305,14 @@ describe('Movimentações de consumo e saldo (e2e)', () => {
       produtoId: produto.notebook,
       quantidade: 1,
     }).expect(400);
-    await consultar(
+    const patrimonial = await consultar(
       'admin',
       `/api/estoques/${estoques[0]}/saldos/${produto.notebook}`,
-    ).expect(400);
+    ).expect(200);
+    expect(patrimonial.body).toMatchObject({
+      saldo: 0,
+      porSituacao: { DISPONIVEL: 0 },
+    });
     for (const corpo of [
       { produtoId: produto.papel, quantidade: 0 },
       { produtoId: produto.papel, quantidade: 1.5 },

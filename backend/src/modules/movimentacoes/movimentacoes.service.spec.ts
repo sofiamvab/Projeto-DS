@@ -16,6 +16,7 @@ describe('MovimentacoesService', () => {
     estoque: { findUnique: jest.Mock; count: jest.Mock };
     produto: { findUnique: jest.Mock; findMany: jest.Mock };
     estoqueMinimo: { findUnique: jest.Mock; findMany: jest.Mock };
+    bem: { groupBy: jest.Mock };
     movimentacao: {
       groupBy: jest.Mock;
       create: jest.Mock;
@@ -57,6 +58,7 @@ describe('MovimentacoesService', () => {
   beforeEach(() => {
     prisma = {
       $transaction: jest.fn(),
+      bem: { groupBy: jest.fn().mockResolvedValue([]) },
       estoque: {
         findUnique: jest.fn().mockResolvedValue({ ativo: true }),
         count: jest.fn().mockResolvedValue(1),
@@ -467,14 +469,41 @@ describe('MovimentacoesService', () => {
       );
     });
 
-    it('recusa produto patrimonial e responde 404 para produto inexistente', async () => {
+    it('conta bens patrimoniais por situação sem somar suas movimentações', async () => {
       prisma.produto.findUnique.mockResolvedValueOnce({
         ...papelA4,
         tipoControle: 'PATRIMONIAL',
       });
-      await expect(service.buscarSaldo(2, 3, usuario)).rejects.toThrow(
-        BadRequestException,
-      );
+      prisma.bem.groupBy.mockResolvedValue([
+        { produtoId: 3, situacao: 'DISPONIVEL', _count: { _all: 2 } },
+        { produtoId: 3, situacao: 'EMPRESTADO', _count: { _all: 1 } },
+      ]);
+      await expect(service.buscarSaldo(2, 3, usuario)).resolves.toMatchObject({
+        saldo: 3,
+        porSituacao: { DISPONIVEL: 2, EMPRESTADO: 1, BAIXADO: 0 },
+        quantidadeMinima: null,
+        estoqueBaixo: false,
+      });
+      expect(prisma.movimentacao.groupBy).not.toHaveBeenCalled();
+      expect(prisma.estoqueMinimo.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('patrimônio sem bens tem saldo zero e todas as situações zeradas', async () => {
+      prisma.produto.findUnique.mockResolvedValueOnce({
+        ...papelA4,
+        tipoControle: 'PATRIMONIAL',
+      });
+      const r = await service.buscarSaldo(2, 3, usuario);
+      expect(r.saldo).toBe(0);
+      expect(r).toHaveProperty('porSituacao');
+      expect(
+        Object.values(
+          (r as { porSituacao: Record<string, number> }).porSituacao,
+        ),
+      ).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    });
+
+    it('responde 404 para produto inexistente', async () => {
       prisma.produto.findUnique.mockResolvedValueOnce(null);
       await expect(service.buscarSaldo(2, 3, usuario)).rejects.toThrow(
         new NotFoundException('Produto não encontrado.'),

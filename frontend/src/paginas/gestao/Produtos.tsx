@@ -331,7 +331,7 @@ function Minimos() {
       </form>
       <div className="card">
         <Tabela
-          linhas={saldos.data ?? []}
+          linhas={(saldos.data ?? []).filter((s) => !s.porSituacao)}
           chave={(s) => s.produto.id}
           colunas={[
             { titulo: 'Produto', celula: (s) => s.produto.descricao },

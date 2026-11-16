@@ -14,7 +14,7 @@ import {
 } from './dto/parametros-movimentacao.dto';
 import { MovimentacoesService } from './movimentacoes.service';
 
-// O saldo não é gravado: é calculado a partir das movimentações (ESCOPO 5.2).
+// Consumo soma movimentações; patrimônio conta bens por situação (ESCOPO 5.2).
 @ApiTags('saldos')
 @ApiBadRequestResponse({ description: 'Identificadores ou filtros inválidos' })
 @ApiNotFoundResponse({
@@ -27,7 +27,7 @@ export class SaldosController {
   @Get()
   @ApiOperation({
     summary:
-      'Saldo dos produtos de consumo já movimentados no estoque permitido',
+      'Saldos de consumo e patrimônio no estoque permitido, com bens por situação',
   })
   listar(
     @Param() parametros: ParametrosMovimentacaoDto,
@@ -44,7 +44,7 @@ export class SaldosController {
   @Get(':produtoId')
   @ApiOperation({
     summary:
-      'Saldo de um produto de consumo neste estoque (zero se nunca movimentado)',
+      'Saldo de um produto neste estoque; patrimônio inclui porSituacao (zero sem bens)',
   })
   buscar(
     @Param() parametros: ParametrosSaldoProdutoDto,

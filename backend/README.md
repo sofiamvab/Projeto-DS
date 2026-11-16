@@ -24,6 +24,30 @@ API em NestJS 11 com Node.js 24 (TypeScript), PostgreSQL e Prisma 7. Estrutura, 
 
 Depois de um `git pull` que traga mudanças em `prisma/`, rode `npx prisma migrate dev` de novo. Ele aplica as migrations novas e regenera o cliente. Sem isso, o TypeScript e o lint não reconhecem os modelos novos.
 
+## Saldo patrimonial (S-01)
+
+`GET /api/estoques/:estoqueId/saldos` inclui produtos de consumo movimentados
+e produtos patrimoniais com bens no estoque. Busca e categoria filtram ambos.
+`GET /api/estoques/:estoqueId/saldos/:produtoId` também aceita patrimônio;
+sem bens, devolve saldo zero e todas as situações zeradas.
+
+Para patrimônio, `saldo` é o total de bens daquele produto no estoque e
+`porSituacao` contém a contagem das sete situações: `DISPONIVEL`, `EM_USO`,
+`EMPRESTADO`, `EM_TRANSITO`, `DOADO`, `AGUARDANDO_BAIXA` e `BAIXADO`.
+O total inclui os estados finais; disponibilidade para empréstimo é somente
+a contagem `DISPONIVEL`. Movimentações não são somadas a essa contagem.
+
+A resposta dos produtos de consumo preserva o contrato anterior. Para
+patrimônio, `quantidadeMinima` é `null` e `estoqueBaixo` é `false`: os alertas
+existentes continuam sendo de consumo. A tela Relatórios → Saldos por estoque
+e seu CSV mostram a separação por situação. A consulta exige a permissão de
+leitura no estoque; nenhum dado de outro estoque entra na contagem.
+
+O CT-F-07 e a suíte v2 validam a correção. A suíte v1 permanece congelada como
+evidência da Sprint 3: seu teste que exigia 400 para patrimônio e o mock antigo
+da listagem são incompatíveis com o contrato corrigido. Não altere a suíte
+histórica para esconder essa diferença.
+
 ## Dependências de segurança
 
 O `package.json` aplica overrides pontuais, mantendo o NestJS 11:
