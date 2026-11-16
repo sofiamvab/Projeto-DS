@@ -2,7 +2,20 @@ import { useState } from 'react';
 import { Cabecalho } from '../../componentes/Cabecalho';
 import { MensagemErro } from '../../componentes/MensagemErro';
 import { Tabela } from '../../componentes/Tabela';
-import { useDados, dataBR, type DashboardDados } from './api';
+import {
+  useDados,
+  dataBR,
+  rotulo,
+  type DashboardDados,
+  type Saldo,
+} from './api';
+
+function situacoesDoSaldo(saldo: Saldo) {
+  return Object.entries(saldo.porSituacao ?? {})
+    .filter(([, quantidade]) => quantidade > 0)
+    .map(([situacao, quantidade]) => `${rotulo(situacao)}: ${quantidade}`)
+    .join(' · ');
+}
 export function Relatorios() {
   const dados = useDados<DashboardDados>('dashboard', '/dashboard');
   const [aba, setAba] = useState('saldos');
@@ -19,13 +32,21 @@ export function Relatorios() {
     const linhas =
       aba === 'saldos'
         ? [
-            ['Estoque', 'Produto', 'Saldo', 'Unidade', 'Mínimo'],
+            [
+              'Estoque',
+              'Produto',
+              'Saldo',
+              'Unidade',
+              'Mínimo',
+              'Bens por situação',
+            ],
             ...saldos.map((s) => [
               s.estoque.nome,
               s.produto.descricao,
               s.saldo,
               s.produto.unidade,
               s.quantidadeMinima ?? '',
+              situacoesDoSaldo(s),
             ]),
           ]
         : [
@@ -112,7 +133,11 @@ export function Relatorios() {
               {
                 titulo: 'Situação',
                 celula: (s) =>
-                  s.estoqueBaixo ? 'Reposição necessária' : 'Regular',
+                  s.porSituacao
+                    ? situacoesDoSaldo(s) || 'Nenhum bem'
+                    : s.estoqueBaixo
+                      ? 'Reposição necessária'
+                      : 'Regular',
               },
             ]}
           />

@@ -42,7 +42,7 @@ CAs sem nenhum caso coberto: CA-B7, CA-E3, CA-E7, CA-F3 e CA-F4. "Parcial" = o t
 
 A meta mínima da Etapa 4 é medida contra o projeto manual: **100% dos 129 casos, das 103 partições, dos 26 limites e dos 49 CAs**. Os 6 casos acrescentados em 15/11 (CT-C-22 a CT-C-27) também estão cobertos pela v2, mas entram como acréscimo, não como parte da meta.
 
-Na coluna v2, "Sim (v1)" quer dizer que o teste da v1 foi mantido como está. As outras entradas dizem o que a v2 acrescentou ou corrigiu e em qual arquivo. Um caso tem teste que **falha de propósito** porque o código diverge do requisito: CT-F-07 (suspeita S-01). O CT-C-17 também falhava, pelo defeito D-01, e passou a verde com a correção de 15/11/2026; os casos CT-C-22 a CT-C-27 foram acrescentados na mesma investigação. Ver `defeitos.md`.
+Na coluna v2, "Sim (v1)" quer dizer que o teste da v1 foi mantido como está. As outras entradas dizem o que a v2 acrescentou ou corrigiu e em qual arquivo. O CT-F-07 falhava por causa do S-01 e passa com a correção do saldo patrimonial por situação. O CT-C-17 também falhava, pelo defeito D-01, e passou a verde com a correção de 15/11/2026; os casos CT-C-22 a CT-C-27 foram acrescentados na mesma investigação. Ver `defeitos.md`. As contagens originais abaixo permanecem como registro do projeto manual.
 
 Como contar: cada linha da tabela é um caso de teste. A coluna "Partição ou limite" começa com **PV** (partição válida), **PI** (partição inválida) ou **L** (valor-limite). Uma linha **L** é uma fronteira; quando ela traz os dois lados (ex.: `L: 0 | 1`), o caso de teste verifica os dois valores. Linhas do mesmo CA contam o CA uma vez.
 
@@ -267,7 +267,7 @@ Como contar: cada linha da tabela é um caso de teste. A coluna "Partição ou l
 | US-F CA-F1 | ajuste | PV: ajuste positivo | CT-F-04: entrada 10 e ajuste +3 → saldo 13 | Sim | Sim (v1) |
 | US-F CA-F2 | movimentação | PV: nenhuma | CT-F-05: produto de consumo nunca movimentado → saldo 0 (não 404) | Sim | Sim (v1) + novo em `movimentacoes.estado.spec.ts` |
 | US-F CA-F3 | estoque | PV: isolamento por estoque | CT-F-06: entrada 10 no estoque A → saldo 0 no estoque B | Não — o mock ignora o `estoqueId` | Sim — novo em `movimentacoes.estado.spec.ts` |
-| US-F CA-F4 | tipo de controle | PV: produto PATRIMONIAL | CT-F-07: produto patrimonial com 3 bens no estoque (2 DISPONIVEL, 1 EMPRESTADO) → saldo 3, separado por situação | Não — a v1 afirma o contrário (espera 400) | Sim — novo em `movimentacoes.estado.spec.ts`: **falha — suspeita S-01** (o teste da v1 que esperava 400 foi removido) |
+| US-F CA-F4 | tipo de controle | PV: produto PATRIMONIAL | CT-F-07: produto patrimonial com 3 bens no estoque (2 DISPONIVEL, 1 EMPRESTADO) → saldo 3, separado por situação | Não — a v1 afirma o contrário (espera 400) | Sim — `movimentacoes.estado.spec.ts`: **passa após a correção do S-01**, com total e contagens; complementado por e2e com PostgreSQL |
 | US-F CA-F1 | produto | PI: produto inexistente | CT-F-08: saldo de produto que não existe → 404 | Sim | Sim (v1) |
 
 ## Dúvidas para a equipe
@@ -283,5 +283,5 @@ Regras que o código implementa, mas que o ESCOPO não fixa. Antes da Etapa 4, a
 7. **Setor dono do estoque (CA-D1).** O §5.4 diz "setorProprietario = GERINFRA (ou o setor dono do estoque)". O código aceita só GERINFRA. O estoque não tem campo de setor dono no modelo v1.
 8. **ENTRADA de bem de outro setor (CA-C4).** O §5.3 diz que "ENTRADA cria o Bem". O código não gera ENTRADA quando o bem é de outro setor (RF15). Faz sentido, mas não está escrito.
 9. **Maiúsculas no setor.** O código compara `setorProprietario` sem diferenciar maiúsculas ("gerinfra" = "GERINFRA"). O requisito não fala disso.
-10. **Saldo de patrimonial (CA-F4): possível defeito.** O §5.2 define o saldo de PATRIMONIAL como a contagem de bens por situação. Hoje `buscarSaldo` recusa produto patrimonial com 400 ("é contado pelos bens"). A contagem existe na tela de Bens, mas não no endpoint de saldo. É defeito ou decisão de projeto?
+10. **Saldo de patrimonial (CA-F4): resolvido no S-01.** Por instrução do usuário, consulta individual e listagem passam a contar bens por situação, conforme §5.2. O total inclui todos os estados; a quantidade disponível continua explícita em `porSituacao.DISPONIVEL`.
 11. **Numeração do termo (CA-D3).** A questão 3 do §12 está em aberto no ESCOPO. Usamos `NNN/AAAA` reiniciando por ano, como em `docs/APRESENTACAO.md`.

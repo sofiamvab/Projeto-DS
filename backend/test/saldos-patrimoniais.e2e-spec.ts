@@ -214,27 +214,20 @@ describe('S-01: saldo patrimonial por estoque e situação (e2e)', () => {
       200,
     );
     expect(r.body).toHaveLength(4);
-    expect(r.body).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          produto: expect.objectContaining({ id: notebook }),
-          saldo: 3,
-          porSituacao: {
-            ...Object.fromEntries(
-              Object.values(SituacaoBem).map((s) => [s, 0]),
-            ),
-            DISPONIVEL: 2,
-            EMPRESTADO: 1,
-          },
-        }),
-        expect.objectContaining({
-          produto: expect.objectContaining({ id: consumo }),
-          saldo: 5,
-          quantidadeMinima: 5,
-          estoqueBaixo: true,
-        }),
-      ]),
-    );
+    const linhas = r.body as { produto: { id: number } }[];
+    expect(linhas.find((s) => s.produto.id === notebook)).toMatchObject({
+      saldo: 3,
+      porSituacao: {
+        ...Object.fromEntries(Object.values(SituacaoBem).map((s) => [s, 0])),
+        DISPONIVEL: 2,
+        EMPRESTADO: 1,
+      },
+    });
+    expect(linhas.find((s) => s.produto.id === consumo)).toMatchObject({
+      saldo: 5,
+      quantidadeMinima: 5,
+      estoqueBaixo: true,
+    });
     const b = await consultar(`/api/estoques/${estoques[1]}/saldos`).expect(
       200,
     );
@@ -244,19 +237,11 @@ describe('S-01: saldo patrimonial por estoque e situação (e2e)', () => {
   it('aplica busca e categoria também ao patrimônio', async () => {
     const base = `/api/estoques/${estoques[0]}/saldos`;
     const busca = await consultar(base + '?busca=NOTEBOOK').expect(200);
-    expect(busca.body).toEqual([
-      expect.objectContaining({
-        produto: expect.objectContaining({ id: notebook }),
-      }),
-    ]);
+    expect(busca.body).toMatchObject([{ produto: { id: notebook } }]);
     const categoria = await consultar(
       base + '?categoriaId=' + categorias[1],
     ).expect(200);
-    expect(categoria.body).toEqual([
-      expect.objectContaining({
-        produto: expect.objectContaining({ id: projetor }),
-      }),
-    ]);
+    expect(categoria.body).toMatchObject([{ produto: { id: projetor } }]);
     const nenhum = await consultar(base + '?busca=inexistente').expect(200);
     expect(nenhum.body).toEqual([]);
   });
@@ -273,16 +258,18 @@ describe('S-01: saldo patrimonial por estoque e situação (e2e)', () => {
 
   it('inclui patrimônio nos saldos do dashboard consumidos pelo relatório', async () => {
     const r = await consultar('/api/dashboard', 'consulta').expect(200);
-    expect((r.body as { saldos: object[] }).saldos).toEqual([
-      expect.objectContaining({
-        estoque: expect.objectContaining({ id: estoques[0] }),
-        saldos: expect.arrayContaining([
-          expect.objectContaining({
-            produto: expect.objectContaining({ id: notebook }),
-            saldo: 3,
-          }),
-        ]),
-      }),
-    ]);
+    const saldos = (
+      r.body as {
+        saldos: {
+          estoque: { id: number };
+          saldos: { produto: { id: number } }[];
+        }[];
+      }
+    ).saldos;
+    expect(saldos).toHaveLength(1);
+    expect(saldos[0].estoque.id).toBe(estoques[0]);
+    expect(
+      saldos[0].saldos.find((s) => s.produto.id === notebook),
+    ).toMatchObject({ saldo: 3 });
   });
 });

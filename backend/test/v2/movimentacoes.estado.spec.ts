@@ -551,11 +551,8 @@ describe('MovimentacoesService com estado (v2)', () => {
         { id: 1, produtoId: 20, estoqueId: A, situacao: 'DISPONIVEL' },
         { id: 2, produtoId: 21, estoqueId: B, situacao: 'EM_USO' },
       );
-      expect(await service.listarSaldos(A, {}, usuario)).toEqual([
-        expect.objectContaining({
-          produto: expect.objectContaining({ id: 20 }),
-          saldo: 1,
-        }),
+      expect(await service.listarSaldos(A, {}, usuario)).toMatchObject([
+        { produto: { id: 20 }, saldo: 1 },
       ]);
       expect(
         await service.listarSaldos(A, { busca: 'projetor' }, usuario),

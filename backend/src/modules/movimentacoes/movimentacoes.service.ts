@@ -7,6 +7,7 @@ import {
 import {
   NivelPermissao,
   Prisma,
+  SituacaoBem,
   TipoControle,
   TipoMovimentacao,
 } from '../../generated/prisma/client';
@@ -280,24 +281,29 @@ export class MovimentacoesService {
   ) {
     await this.garantirConsulta(usuario, estoqueId);
     const busca = filtros.busca?.trim();
-    const saldos = await this.calcularSaldos(this.prisma, estoqueId, {
-      produto: {
-        tipoControle: TipoControle.CONSUMO,
-        categoriaId: filtros.categoriaId,
-        ...(busca
-          ? {
-              OR: [
-                {
-                  descricao: { contains: busca, mode: 'insensitive' as const },
-                },
-                { codigo: { contains: busca, mode: 'insensitive' as const } },
-              ],
-            }
-          : {}),
-      },
-    });
+    const filtroProduto: Prisma.ProdutoWhereInput = {
+      categoriaId: filtros.categoriaId,
+      ...(busca
+        ? {
+            OR: [
+              {
+                descricao: { contains: busca, mode: 'insensitive' as const },
+              },
+              { codigo: { contains: busca, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+    const [saldos, patrimoniais] = await Promise.all([
+      this.calcularSaldos(this.prisma, estoqueId, {
+        produto: { ...filtroProduto, tipoControle: TipoControle.CONSUMO },
+      }),
+      this.contarBens(estoqueId, {
+        produto: { ...filtroProduto, tipoControle: TipoControle.PATRIMONIAL },
+      }),
+    ]);
     const produtos = await this.prisma.produto.findMany({
-      where: { id: { in: [...saldos.keys()] } },
+      where: { id: { in: [...saldos.keys(), ...patrimoniais.keys()] } },
       orderBy: [{ descricao: 'asc' }, { id: 'asc' }],
       select: { ...PRODUTO_RESUMO, ativo: true, categoria: true },
     });
@@ -309,6 +315,15 @@ export class MovimentacoesService {
       minimos.map((m) => [m.produtoId, m.quantidadeMinima]),
     );
     return produtos.map((produto) => {
+      const patrimonio = patrimoniais.get(produto.id);
+      if (patrimonio) {
+        return {
+          produto,
+          ...patrimonio,
+          quantidadeMinima: null,
+          estoqueBaixo: false,
+        };
+      }
       const saldo = saldos.get(produto.id) ?? 0;
       return {
         produto,
@@ -335,10 +350,14 @@ export class MovimentacoesService {
     });
     if (!produto) throw new NotFoundException('Produto não encontrado.');
     const { tipoControle, ...resumo } = produto;
-    if (tipoControle !== TipoControle.CONSUMO) {
-      throw new BadRequestException(
-        'Saldo de produto patrimonial é contado pelos bens, não por quantidade.',
-      );
+    if (tipoControle === TipoControle.PATRIMONIAL) {
+      const saldos = await this.contarBens(estoqueId, { produtoId });
+      return {
+        produto: resumo,
+        ...(saldos.get(produtoId) ?? saldoPatrimonialVazio()),
+        quantidadeMinima: null,
+        estoqueBaixo: false,
+      };
     }
     // Produto nunca movimentado neste estoque tem saldo zero, não 404.
     const saldo = await this.calcularSaldo(this.prisma, produtoId, estoqueId);
@@ -351,6 +370,25 @@ export class MovimentacoesService {
       saldo,
       ...situacaoDoMinimo(saldo, minimo?.quantidadeMinima),
     };
+  }
+
+  // ESCOPO 5.2: patrimônio é contado pelos bens, por situação. Uma consulta
+  // agrupada atende todos os produtos do estoque, sem somar o livro-razão
+  // nem confundir o total de bens com os que estão disponíveis para emprestar.
+  private async contarBens(estoqueId: number, filtro: Prisma.BemWhereInput) {
+    const grupos = await this.prisma.bem.groupBy({
+      by: ['produtoId', 'situacao'],
+      where: { ...filtro, estoqueId },
+      _count: { _all: true },
+    });
+    const saldos = new Map<number, ReturnType<typeof saldoPatrimonialVazio>>();
+    for (const grupo of grupos) {
+      const saldo = saldos.get(grupo.produtoId) ?? saldoPatrimonialVazio();
+      saldo.porSituacao[grupo.situacao] = grupo._count._all;
+      saldo.saldo += grupo._count._all;
+      saldos.set(grupo.produtoId, saldo);
+    }
+    return saldos;
   }
 
   // Alerta de estoque baixo (ESCOPO 5.6): saldo ≤ mínimo, calculado na
@@ -643,6 +681,19 @@ export class MovimentacoesService {
       );
     }
   }
+}
+
+function saldoPatrimonialVazio() {
+  const porSituacao: Record<SituacaoBem, number> = {
+    DISPONIVEL: 0,
+    EM_USO: 0,
+    EMPRESTADO: 0,
+    EM_TRANSITO: 0,
+    DOADO: 0,
+    AGUARDANDO_BAIXA: 0,
+    BAIXADO: 0,
+  };
+  return { saldo: 0, porSituacao };
 }
 
 // Etiqueta "Baixo" da listagem de produtos (ESCOPO 5.6).
