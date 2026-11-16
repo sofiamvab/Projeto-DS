@@ -245,7 +245,6 @@ Divisão **por fatia vertical**: cada pessoa cuida do back **e** do front do seu
 
 **Responsabilidades compartilhadas**
 - **Modelo de dados (seção 4):** fechado em conjunto no começo da Sprint 2. Mudanças depois disso passam por todos.
-- **Revisão de código:** todo PR revisado por pelo menos uma pessoa de outra frente.
 - **Testes:** cada frente escreve testes unitários das próprias regras (no mínimo: saldo, permissões, criação de empréstimo e devolução).
 - **Enquanto a Frente 1 não terminar o login**, as outras usam um usuário fixo de desenvolvimento (flag no `.env`, nunca ativa em produção).
 

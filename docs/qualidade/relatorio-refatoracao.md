@@ -1,7 +1,9 @@
 # Relatório de refatoração — Sprint 3, Parte 2
 
-> Rascunho de 14/11/2026 para revisão da equipe. Itens do relatório de dívida técnica (`divida-tecnica.md`).
+> Versão de 15/11/2026. Itens do relatório de dívida técnica (`divida-tecnica.md`).
 > Rede de proteção: a suíte v2 (`npm run test:v2`), além do `npm test`, `eslint` e `npm run build` da CI.
+>
+> Os números deste relatório são os **medidos durante a refatoração**, em 14/11/2026, e ficam como registro do que foi observado a cada passo. A suíte e o código mudaram depois: a correção dos defeitos D-01 a D-03 (15/11) acrescentou os casos CT-C-22 a CT-C-27, e a v2 passou a 248 testes com 247 passando. Os indicadores atuais estão em `docs/testes/indicadores.md`.
 
 ## Linha de base (antes de qualquer refatoração)
 
@@ -62,7 +64,9 @@ O critério de "comportamento preservado" foi: **os mesmos 240 testes passando e
 | Dependências do `OperacoesService` | 3 | 2 |
 | Cobertura da v2 (linhas / branches) | 94,80% / 88,59% | 95,21% / 87,86% |
 
-A cobertura de branches caiu 0,7 ponto sem perda de teste. Com `emitDecoratorMetadata`, o compilador gera um branch por parâmetro de construtor de classe injetável (`typeof X === "function" ? X : Object`), e o lado `Object` nunca executa. O `DashboardService` novo trouxe 4 desses branches (`dashboard.service.ts:19-22`), e o `OperacoesService` perdeu 1. Os números depois da refatoração não são diretamente comparáveis aos da tabela de indicadores da Parte 1.
+A cobertura de branches caiu 0,7 ponto sem perda de teste. Com `emitDecoratorMetadata`, o compilador gera um branch por parâmetro de construtor de classe injetável (`typeof X === "function" ? X : Object`), e o lado `Object` nunca executa. O `DashboardService` novo trouxe 4 desses branches (`dashboard.service.ts:19-22`), e o `OperacoesService` perdeu 1.
+
+> **Ressalva sobre a coluna "Antes" da cobertura.** Os 94,80% / 88,59% vêm da medição da Parte 1, que cobria 3 arquivos; o "Depois" cobre 5, porque `dashboard.service.ts` e `prisma/transacao.ts` nasceram aqui (DT-08 e DT-04) e entraram no `collectCoverageFrom`. **As duas colunas não medem o mesmo conjunto de arquivos** e por isso não devem ser lidas como variação da mesma métrica. A medição válida e comparável das duas suítes, no escopo atual de 5 arquivos, é a de 15/11/2026 em `docs/testes/indicadores.md`: v1 77,55% e v2 88,11% de branches.
 
 O total de avisos do ESLint de qualidade **não caiu**: saíram os 3 avisos de `atualizarBem` e entraram o de complexidade de `validarEdicaoDoBem` (16), o de tamanho do `dashboard` no arquivo novo (51 linhas) e o de `devolver` (55 linhas). Este último cresceu porque o Prettier quebrou em várias linhas as expressões com enum do DT-02. A contagem de avisos mede mal esse tipo de melhoria: o pior caso caiu de 29 para 19, mas o número de avisos ficou igual.
 

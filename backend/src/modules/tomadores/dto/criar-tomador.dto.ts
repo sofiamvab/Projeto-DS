@@ -13,6 +13,13 @@ import { TipoVinculo } from '../../../generated/prisma/client';
 export const limparTexto = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || undefined : value;
 
+// Para campos opcionais que o banco aceita nulos e que a tela precisa poder
+// limpar: em branco vira `null` ("apague"), e não `undefined` ("não mexi").
+// O formulário envia Record<string, string>, então um campo limpo chega como
+// "" — com `undefined` o Prisma ignorava o campo e a edição falhava calada.
+export const limparTextoAnulavel = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || null : value;
+
 export class CriarTomadorDto {
   @Transform(limparTexto)
   @IsString()
