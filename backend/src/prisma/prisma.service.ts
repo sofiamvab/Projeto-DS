@@ -10,9 +10,12 @@ export class PrismaService
 {
   constructor(config: ConfigService) {
     // No Prisma 7 a conexão é feita por um driver adapter (aqui, o `pg`).
-    const adapter = new PrismaPg({
-      connectionString: config.getOrThrow<string>('DATABASE_URL'),
-    });
+    // Schema das tabelas da API. No Render é "estoque" (o Keycloak usa "public"
+    // no mesmo banco). Localmente o padrão é "public".
+    const adapter = new PrismaPg(
+      { connectionString: config.getOrThrow<string>('DATABASE_URL') },
+      { schema: config.get<string>('DATABASE_SCHEMA', 'public') },
+    );
     super({ adapter });
   }
 
