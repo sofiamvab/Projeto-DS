@@ -44,6 +44,9 @@ export class CriarBemDto {
   @IsOptional() @IsString() @MaxLength(200) responsavelDireto?: string;
   @IsOptional() @IsEnum(SituacaoBem) situacao?: SituacaoBem;
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)

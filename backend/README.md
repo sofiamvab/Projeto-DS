@@ -298,7 +298,7 @@ Copie `.env.example` para `.env` e ajuste os valores. Cada variável nova deve e
 | `RATE_LIMIT_MAXIMO` | `300` | requisições por IP dentro da janela |
 | `RATE_LIMIT_JANELA_MS` | `60000` | tamanho da janela do limite, em milissegundos |
 | `NODE_ENV` | — | `production` fecha `/api/docs` e impede a API de subir com `AUTH_DEV_USUARIO` ligado |
-| `UPLOADS_DIR` | `uploads/termos` | pasta dos termos assinados. **É o que precisa entrar no backup**: os arquivos não ficam no banco, só o nome deles |
+| ~~`UPLOADS_DIR`~~ | — | removida: os termos assinados ficam no banco (coluna `arquivoTermoConteudo`), que entra no backup do banco |
 
 ## Estrutura
 

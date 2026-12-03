@@ -275,7 +275,10 @@ function Minimos() {
             <select
               required
               value={estoqueId}
-              onChange={(e) => setEscolhido(e.target.value)}
+              onChange={(e) => {
+                setEscolhido(e.target.value);
+                salvar.reset();
+              }}
             >
               {estoques.data
                 ?.filter((e) => e.podeGerenciar)
@@ -313,7 +316,10 @@ function Minimos() {
               type="number"
               min="0"
               value={quantidade}
-              onChange={(e) => setQuantidade(e.target.value)}
+              onChange={(e) => {
+                setQuantidade(e.target.value);
+                salvar.reset();
+              }}
             />
           </label>
         </div>

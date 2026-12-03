@@ -5,6 +5,18 @@ import { AuthGuard } from './auth.guard';
 import { TokenService } from './token.service';
 import { RequisicaoAutenticada } from './usuario-autenticado';
 
+// O Jest 30 não carrega o `jose` 6 (ESM-only) que o jwks-rsa 4 usa com require,
+// no Node 22. Em produção isso funciona (Node 22.12+ carrega ESM com require),
+// então o problema é só do ambiente de teste: o cliente é substituído aqui.
+jest.mock('jwks-rsa', () => {
+  class JwksClient {
+    getSigningKey(): Promise<never> {
+      return Promise.reject(new Error('JWKS não mockado neste teste'));
+    }
+  }
+  return { JwksClient };
+});
+
 describe('AuthGuard', () => {
   const dadosToken = {
     keycloakId: 'kc-1',

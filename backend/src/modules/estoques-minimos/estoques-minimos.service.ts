@@ -1,5 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { NivelPermissao } from '../../generated/prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { NivelPermissao, TipoControle } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PermissoesEstoqueService } from '../auth/permissoes-estoque.service';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
@@ -51,9 +55,17 @@ export class EstoquesMinimosService {
     usuario: UsuarioAutenticado,
   ) {
     await this.garantirAcesso(usuario, estoqueId, NivelPermissao.GERENCIAR);
-    if (!(await this.prisma.produto.count({ where: { id: produtoId } }))) {
-      throw new NotFoundException('Produto não encontrado.');
-    }
+    const produto = await this.prisma.produto.findUnique({
+      where: { id: produtoId },
+      select: { tipoControle: true },
+    });
+    if (!produto) throw new NotFoundException('Produto não encontrado.');
+    // Bens patrimoniais não têm saldo por quantidade, então o alerta de
+    // estoque baixo não se aplica a eles (ESCOPO 5.6).
+    if (produto.tipoControle !== TipoControle.CONSUMO)
+      throw new BadRequestException(
+        'Estoque mínimo só se aplica a produto de consumo.',
+      );
     // Sem include de relações para permitir o upsert nativo do PostgreSQL:
     // PUTs concorrentes mantêm uma única configuração por produto e estoque.
     return this.prisma.estoqueMinimo.upsert({

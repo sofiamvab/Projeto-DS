@@ -40,10 +40,13 @@ export class DashboardService {
       })),
     );
     const hoje = new Date(hojeRecife() + 'T00:00:00-03:00');
+    // Conta também a transferência que chega ao estoque de destino, para
+    // bater com a lista de movimentações.
+    const visiveis = this.permissoes.estoquesVisiveis(usuario);
     const movimentosHoje = await this.prisma.movimentacao.count({
       where: {
-        estoque: this.permissoes.estoquesVisiveis(usuario),
         dataHora: { gte: hoje },
+        OR: [{ estoque: visiveis }, { estoqueDestino: visiveis }],
       },
     });
     const produtos = new Set([

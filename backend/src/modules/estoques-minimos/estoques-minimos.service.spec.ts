@@ -7,7 +7,7 @@ import { EstoquesMinimosService } from './estoques-minimos.service';
 describe('EstoquesMinimosService', () => {
   let prisma: {
     estoque: { count: jest.Mock };
-    produto: { count: jest.Mock };
+    produto: { findUnique: jest.Mock };
     estoqueMinimo: {
       findMany: jest.Mock;
       findUnique: jest.Mock;
@@ -29,7 +29,9 @@ describe('EstoquesMinimosService', () => {
   beforeEach(() => {
     prisma = {
       estoque: { count: jest.fn().mockResolvedValue(1) },
-      produto: { count: jest.fn().mockResolvedValue(1) },
+      produto: {
+        findUnique: jest.fn().mockResolvedValue({ tipoControle: 'CONSUMO' }),
+      },
       estoqueMinimo: {
         findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
@@ -70,7 +72,7 @@ describe('EstoquesMinimosService', () => {
       service.definir(2, 3, { quantidadeMinima: 5 }, usuario),
     ).rejects.toThrow(ForbiddenException);
     expect(verificar).toHaveBeenCalledWith(usuario, 2, 'GERENCIAR');
-    expect(prisma.produto.count).not.toHaveBeenCalled();
+    expect(prisma.produto.findUnique).not.toHaveBeenCalled();
     expect(prisma.estoqueMinimo.upsert).not.toHaveBeenCalled();
   });
 
@@ -90,10 +92,21 @@ describe('EstoquesMinimosService', () => {
   });
 
   it('não cria configuração para produto inexistente', async () => {
-    prisma.produto.count.mockResolvedValue(0);
+    prisma.produto.findUnique.mockResolvedValue(null);
     await expect(
       service.definir(2, 3, { quantidadeMinima: 1 }, usuario),
     ).rejects.toThrow('Produto não encontrado.');
+    expect(prisma.estoqueMinimo.upsert).not.toHaveBeenCalled();
+  });
+
+  it('recusa mínimo para produto patrimonial (alerta só vale para consumo)', async () => {
+    // Técnica: partição (inválida: tipo de controle) — Requisito: ESCOPO 5.6
+    prisma.produto.findUnique.mockResolvedValue({
+      tipoControle: 'PATRIMONIAL',
+    });
+    await expect(
+      service.definir(2, 3, { quantidadeMinima: 1 }, usuario),
+    ).rejects.toThrow('Estoque mínimo só se aplica a produto de consumo.');
     expect(prisma.estoqueMinimo.upsert).not.toHaveBeenCalled();
   });
 
