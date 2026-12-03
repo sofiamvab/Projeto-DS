@@ -3,7 +3,7 @@
 # Isso evita a reconfiguração na inicialização, que estourava os 512 MB do plano gratuito.
 FROM quay.io/keycloak/keycloak:26.4
 COPY realm-estoque-cin.json /opt/keycloak/data/import/realm.json
-RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --cache=local
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 # start --optimized: sobe sem repetir a configuração. O realm só é importado na primeira subida.
 CMD ["start", "--optimized", "--import-realm"]
