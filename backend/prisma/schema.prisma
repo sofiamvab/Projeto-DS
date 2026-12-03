@@ -321,7 +321,8 @@ model Emprestimo {
   prazoDevolucao       DateTime?        @db.Date // nulo = "INDEFINIDO", só para SERVIDOR
   status               StatusEmprestimo @default(ABERTO)
   statusTermo          StatusTermo      @default(GERADO)
-  arquivoTermoAssinado String? // caminho do upload do termo assinado
+  arquivoTermoAssinado String? // nome do upload do termo assinado (UUID + extensão)
+  arquivoTermoConteudo Bytes? // conteúdo do termo assinado (PDF/JPEG/PNG), guardado no banco
   usuarioResponsavelId Int
   observacoes          String?
   criadoEm             DateTime         @default(now())

@@ -3,16 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { join, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { numeroTermo, OperacoesService } from '../operacoes/operacoes.service';
-
-export const PASTA_PADRAO_UPLOADS = 'uploads/termos';
 
 const TIPOS: Record<string, string> = {
   pdf: 'application/pdf',
@@ -20,37 +15,15 @@ const TIPOS: Record<string, string> = {
   jpg: 'image/jpeg',
 };
 
-// Nome que `salvarUpload` gera: UUID v4 + extensão conhecida.
-const NOME_DE_ARQUIVO =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|png|jpg)$/;
-
-// O banco guarda só o nome do arquivo. Até 16/11/2026 guardava o caminho
-// absoluto da máquina que recebeu o upload, o que quebrava os anexos assim que
-// a API subisse de outra pasta. Esta função aceita os dois formatos e devolve
-// sempre o nome — o separador do Windows entra porque os caminhos antigos
-// foram gravados pelo sistema de quem anexou.
-//
-// Validar contra o formato esperado também fecha travessia de diretório: um
-// valor como "../../.env" não passa.
-export function nomeDoArquivo(valor: string): string | null {
-  const nome = valor.split(/[/\\]/).pop() ?? '';
-  return NOME_DE_ARQUIVO.test(nome) ? nome : null;
-}
-
 @Injectable()
 export class TermosService {
+  // O termo assinado fica na própria tabela de empréstimos (coluna
+  // arquivoTermoConteudo), e não em disco: o plano gratuito do Render não tem
+  // disco persistente, e um redeploy apagaria os arquivos.
   constructor(
     private readonly prisma: PrismaService,
     private readonly operacoes: OperacoesService,
-    private readonly config: ConfigService,
   ) {}
-  // Pasta dos termos assinados. Vem do ambiente para não depender de onde a
-  // API foi iniciada, e para deixar claro o que precisa entrar no backup.
-  private get pasta(): string {
-    return resolve(
-      this.config.get<string>('UPLOADS_DIR', PASTA_PADRAO_UPLOADS),
-    );
-  }
   async gerarPdf(id: number, usuario: UsuarioAutenticado): Promise<Buffer> {
     await this.operacoes.autorizarTermo(id, usuario);
     const e = await this.prisma.emprestimo.findUniqueOrThrow({
@@ -216,7 +189,7 @@ export class TermosService {
     arquivo: Express.Multer.File | undefined,
     usuario: UsuarioAutenticado,
   ) {
-    const e = await this.operacoes.autorizarTermo(id, usuario);
+    await this.operacoes.autorizarTermo(id, usuario);
     if (!arquivo?.buffer?.length)
       throw new BadRequestException('Selecione um PDF ou uma imagem JPEG/PNG.');
     const b = arquivo.buffer;
@@ -229,40 +202,31 @@ export class TermosService {
       throw new BadRequestException(
         'Formato inválido. Envie PDF, JPEG ou PNG.',
       );
-    const pasta = this.pasta;
-    await mkdir(pasta, { recursive: true });
     const nome = randomUUID() + (pdf ? '.pdf' : png ? '.png' : '.jpg');
-    const caminho = join(pasta, nome);
-    await writeFile(caminho, b, { flag: 'wx' });
-    try {
-      const atualizado = await this.prisma.emprestimo.update({
-        where: { id },
-        data: { arquivoTermoAssinado: nome, statusTermo: 'ASSINADO' },
-      });
-      const anterior =
-        e.arquivoTermoAssinado && nomeDoArquivo(e.arquivoTermoAssinado);
-      if (anterior) await unlink(join(pasta, anterior)).catch(() => undefined);
-      return { id: atualizado.id, statusTermo: atualizado.statusTermo };
-    } catch (erro) {
-      await unlink(caminho).catch(() => undefined);
-      throw erro;
-    }
+    const atualizado = await this.prisma.emprestimo.update({
+      where: { id },
+      data: {
+        arquivoTermoAssinado: nome,
+        arquivoTermoConteudo: new Uint8Array(b),
+        statusTermo: 'ASSINADO',
+      },
+    });
+    return { id: atualizado.id, statusTermo: atualizado.statusTermo };
   }
   async baixarAssinado(id: number, usuario: UsuarioAutenticado) {
     const e = await this.operacoes.autorizarTermo(id, usuario);
     if (!e.arquivoTermoAssinado)
       throw new NotFoundException('Termo assinado não anexado.');
-    const nome = nomeDoArquivo(e.arquivoTermoAssinado);
-    if (!nome) throw new NotFoundException('Arquivo não encontrado.');
-    try {
-      return {
-        buffer: await readFile(join(this.pasta, nome)),
-        tipo: TIPOS[nome.split('.').pop()!],
-      };
-    } catch {
+    // Registros anexados antes desta mudança têm só o caminho no disco antigo,
+    // sem conteúdo no banco: o termo precisa ser anexado de novo.
+    if (!e.arquivoTermoConteudo)
       throw new NotFoundException(
         'Arquivo não encontrado. Anexe novamente o termo.',
       );
-    }
+    const extensao = e.arquivoTermoAssinado.split('.').pop() ?? '';
+    return {
+      buffer: Buffer.from(e.arquivoTermoConteudo),
+      tipo: TIPOS[extensao] ?? 'application/octet-stream',
+    };
   }
 }
