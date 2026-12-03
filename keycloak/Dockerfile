@@ -1,8 +1,9 @@
 # Keycloak do sistema de estoque para o Render (plano gratuito: sem disco, então o realm vai na imagem).
-# Versão da imagem: confirmar a 26.x estável mais recente antes do deploy.
+# O build fixa as opções de build (banco e health) para o start usar a versão otimizada.
+# Isso evita a reconfiguração na inicialização, que estourava os 512 MB do plano gratuito.
 FROM quay.io/keycloak/keycloak:26.4
 COPY realm-estoque-cin.json /opt/keycloak/data/import/realm.json
-RUN /opt/keycloak/bin/kc.sh build
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
-# start: modo de produção. O realm só é importado na primeira subida.
-CMD ["start", "--import-realm"]
+# start --optimized: sobe sem repetir a configuração. O realm só é importado na primeira subida.
+CMD ["start", "--optimized", "--import-realm"]
